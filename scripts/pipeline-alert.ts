@@ -5,7 +5,13 @@
  * the scheduled workflow can open an issue or send a notification.
  */
 import { createClient } from '@supabase/supabase-js';
-import { evaluateSourceHealth } from '../src/lib/pipeline/health';
+import { evaluateSourceHealth, checkSupabaseEnv, missingEnvMessage } from '../src/lib/pipeline/health';
+
+const envProblem = missingEnvMessage(checkSupabaseEnv());
+if (envProblem) {
+  console.error(`pipeline-alert: ${envProblem}`);
+  process.exit(2);
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,

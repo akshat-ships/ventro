@@ -32,6 +32,23 @@ export const STALE_HOURS: Record<string, number> = {
 
 export const MAX_CONSECUTIVE_FAILURES = 3;
 
+export interface EnvCheck {
+  name: string;
+  present: boolean;
+}
+
+/** Both operational scripts need Supabase read access; report what's missing
+ *  with exit-ready clarity instead of an opaque client error. */
+export function checkSupabaseEnv(env: Record<string, string | undefined> = process.env): EnvCheck[] {
+  const required = ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+  return required.map(name => ({ name, present: Boolean(env[name]) }));
+}
+
+export function missingEnvMessage(checks: EnvCheck[]): string | null {
+  const missing = checks.filter(check => !check.present).map(check => check.name);
+  return missing.length ? `Missing required environment variables: ${missing.join(', ')}. Add them as secrets (repo) or Vault entries (local).` : null;
+}
+
 /**
  * Pure health evaluation over the fetch log so it can be unit tested and
  * reused by both the API route and the alert script.

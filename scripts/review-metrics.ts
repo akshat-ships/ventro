@@ -6,6 +6,13 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { computeSourcePrecision, flagNoisySources } from '../src/lib/review/metrics';
+import { checkSupabaseEnv, missingEnvMessage } from '../src/lib/pipeline/health';
+
+const envProblem = missingEnvMessage(checkSupabaseEnv());
+if (envProblem) {
+  console.error(`review-metrics: ${envProblem}`);
+  process.exit(2);
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,

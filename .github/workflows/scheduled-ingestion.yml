@@ -26,6 +26,10 @@ on:
         type: string
         default: '10'
 
+permissions:
+  contents: read
+  issues: write
+
 concurrency:
   group: scheduled-ingestion-${{ github.event.inputs.pipeline_type || 'news_ingestion' }}
   cancel-in-progress: false
@@ -91,8 +95,27 @@ jobs:
           npm run answers:compute -- --period-start="$PERIOD_START" --period-end="$PERIOD_END"
 
       - name: Alert on stale or failing connectors
+        id: pipeline_alert
         if: always()
         run: npx jiti scripts/pipeline-alert.ts
+
+      - name: Open issue when pipeline is degraded
+        if: steps.pipeline_alert.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ISSUE_TITLE="Pipeline health alert: degraded connectors"
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number')"
+          BODY="$(npx jiti scripts/pipeline-alert.ts 2>&1 || true)"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$BODY"
+          fi
+
+      - name: Report extractor precision
+        if: always()
+        run: npx jiti scripts/review-metrics.ts
 
       - name: Upload logs on failure
         if: failure()
