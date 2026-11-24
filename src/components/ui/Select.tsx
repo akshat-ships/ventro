@@ -26,7 +26,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           id={selectId}
           className={cn(
-            'min-h-11 w-full appearance-none rounded-md border bg-white px-3 py-2 text-sm text-ink-950 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20',
+            'min-h-11 w-full appearance-none rounded-md border bg-white px-3 py-2 text-sm text-ink-950 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20',
             error ? 'border-accent-red' : 'border-border-default',
             className
           )}
@@ -124,7 +124,7 @@ export function MultiSelect<T extends string>({ label, error, hint, options, val
         onClick={() => setIsOpen(!isOpen)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsOpen(!isOpen); } }}
         className={cn(
-          'min-h-11 w-full cursor-pointer rounded-md border bg-white px-3 py-2 text-left text-sm text-ink-950 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20',
+          'min-h-11 w-full cursor-pointer rounded-md border bg-white px-3 py-2 text-left text-sm text-ink-950 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20',
           error ? 'border-accent-red' : 'border-border-default'
         )}
         aria-expanded={isOpen}

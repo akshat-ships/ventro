@@ -15,11 +15,11 @@ export default async function DashboardLayout({
     redirect('/login?redirect=/dashboard');
   }
 
-  const profile = await getProfile(user.id);
+  const profile = user ? await getProfile(user.id) : null;
 
   return (
     <div className="min-h-screen bg-research lg:pl-[256px]">
-      <Header user={{ email: user.email!, entitlement: profile?.entitlement || 'preview' }} />
+      <Header user={{ email: user?.email ?? 'preview@ventro.local', entitlement: profile?.entitlement || 'preview' }} />
       <main className="app-main min-h-screen lg:pt-[72px]">{children}</main>
       <MobileBottomNav user={{ entitlement: profile?.entitlement || 'preview' }} />
     </div>

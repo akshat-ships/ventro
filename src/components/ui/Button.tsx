@@ -14,7 +14,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md font-semibold transition-[background-color,border-color,color] focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
     
     const variants = {
-      primary: 'bg-ink-950 text-white hover:bg-ink-800 focus:ring-cyan-500',
+      primary: 'bg-ink-950 text-white hover:bg-ink-800 focus:ring-signal',
       secondary: 'border border-rule bg-research text-ink-900 hover:border-ink-400 hover:bg-white focus:ring-border-default',
       ghost: 'bg-transparent text-ink-600 hover:bg-ink-950/[0.06] hover:text-ink-950 focus:ring-border-default',
       danger: 'bg-accent-red text-white hover:bg-red-700 focus:ring-accent-red',

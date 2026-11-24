@@ -35,6 +35,12 @@ const config: Config = {
         border: {
           default: 'var(--border-default)',
         },
+        signal: {
+          DEFAULT: 'var(--signal)',
+          bright: 'var(--signal-bright)',
+          dim: 'var(--signal-dim)',
+          faint: 'var(--signal-faint)',
+        },
         accent: {
           blue: 'var(--accent-blue)',
           green: 'var(--accent-green)',
