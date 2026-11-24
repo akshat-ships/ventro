@@ -37,9 +37,9 @@ describe('answer composer', () => {
     expect(result.narrationMode).toBe('model');
   });
 
-  it('turns both dashboard questions into conclusion-first editorial answers when NVIDIA is unavailable', async () => {
-    const previous = process.env.NVIDIA_API_KEY;
-    delete process.env.NVIDIA_API_KEY;
+  it('turns both dashboard questions into conclusion-first editorial answers when DeepSeek is unavailable', async () => {
+    const previous = process.env.DEEPSEEK_API_KEY;
+    delete process.env.DEEPSEEK_API_KEY;
     try {
       const investing = buildInvestingNowDraft(filters, bundle());
       const { buildMarketDemandDraft } = await import('@/lib/intelligence/answers/aggregations');
@@ -50,14 +50,14 @@ describe('answer composer', () => {
       expect(results[1].draft.summary.headline).toMatch(/explicitly emphasize|aligned around/i);
       expect(results.every(result => result.narrationMode === 'deterministic_fallback')).toBe(true);
     } finally {
-      if (previous === undefined) delete process.env.NVIDIA_API_KEY;
-      else process.env.NVIDIA_API_KEY = previous;
+      if (previous === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = previous;
     }
   });
 
-  it('uses one NVIDIA pass to synthesize both answers and their alignment without changing evidence', async () => {
-    const previous = process.env.NVIDIA_API_KEY;
-    process.env.NVIDIA_API_KEY = 'test-nvidia-key';
+  it('uses one DeepSeek pass to synthesize both answers and their alignment without changing evidence', async () => {
+    const previous = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = 'test-deepseek-key';
     const investing = buildInvestingNowDraft(filters, bundle());
     const { buildMarketDemandDraft } = await import('@/lib/intelligence/answers/aggregations');
     const demand = buildMarketDemandDraft(filters, bundle());
@@ -80,15 +80,15 @@ describe('answer composer', () => {
       const results = await composeAnswerSet([investing, demand], undefined, fetchMock);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const request = JSON.parse(String((fetchMock as jest.Mock).mock.calls[0][1]?.body));
-      expect(request.chat_template_kwargs).toEqual({ enable_thinking: false });
+      expect(request.response_format).toEqual({ type: 'json_object' });
       expect(results.every(result => result.narrationMode === 'model')).toBe(true);
       expect(results[1].draft.summary.headline).toMatch(/align around applied agent adoption/i);
       expect(results[0].draft.sections[0].narrative).toMatch(/editorial interpretation/i);
       expect(results[0].draft.sections[0].citations).toEqual(investing.sections[0].citations);
-      expect(results[0].draft.summary.narrationProvider).toBe('nvidia');
+      expect(results[0].draft.summary.narrationProvider).toBe('deepseek');
     } finally {
-      if (previous === undefined) delete process.env.NVIDIA_API_KEY;
-      else process.env.NVIDIA_API_KEY = previous;
+      if (previous === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = previous;
     }
   });
 

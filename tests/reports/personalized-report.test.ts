@@ -74,11 +74,9 @@ describe('personalized report contracts', () => {
     expect(() => assertReportQuality(invalid)).toThrow('REPORT_QUALITY_INTERNAL_REFERENCE');
   });
 
-  test('uses Nemotron for analysis and OpenAI for final evidence verification', async () => {
-    const previousNvidia = process.env.NVIDIA_API_KEY;
-    const previousOpenAI = process.env.OPENAI_API_KEY;
-    process.env.NVIDIA_API_KEY = 'test-nvidia';
-    process.env.OPENAI_API_KEY = 'test-openai';
+  test('uses DeepSeek for analysis and final evidence verification', async () => {
+    const previousDeepseek = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = 'test-deepseek';
     const baseline = {
       title: request.title,
       subtitle: '90-day personalized intelligence brief',
@@ -104,19 +102,17 @@ describe('personalized report contracts', () => {
     const verifierPayload = { verdict: 'pass', issues: [], ...reportPayload };
     const fetchMock = jest.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reportPayload) } }] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(verifierPayload) }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(verifierPayload) } }] }), { status: 200 }));
     try {
       const result = await synthesizeAndVerifyReport(baseline, request, fetchMock as typeof fetch);
-      expect(result.provider).toBe('nvidia+openai_verified');
+      expect(result.provider).toBe('deepseek+deepseek_verified');
       expect(result.content.verification.status).toBe('verified');
       expect(result.content.sections[0].findings[0].text).toContain('applications ahead of foundation models');
-      expect(fetchMock.mock.calls[0][0]).toContain('nvidia.com');
-      expect(fetchMock.mock.calls[1][0]).toContain('openai.com');
+      expect(fetchMock.mock.calls[0][0]).toContain('deepseek.com');
+      expect(fetchMock.mock.calls[1][0]).toContain('deepseek.com');
     } finally {
-      if (previousNvidia === undefined) delete process.env.NVIDIA_API_KEY;
-      else process.env.NVIDIA_API_KEY = previousNvidia;
-      if (previousOpenAI === undefined) delete process.env.OPENAI_API_KEY;
-      else process.env.OPENAI_API_KEY = previousOpenAI;
+      if (previousDeepseek === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = previousDeepseek;
     }
   });
 

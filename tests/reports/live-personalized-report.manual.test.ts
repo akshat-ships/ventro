@@ -55,10 +55,10 @@ live('generates a reader-facing, model-verified report from a synthetic evidence
   const outputPath = path.join(outputDir, 'ventro-report-v2-live-smoke.docx');
   fs.writeFileSync(outputPath, artifact.buffer);
   const extracted = await mammoth.extractRawText({ buffer: artifact.buffer });
-  expect(generated.provider).toMatch(/^nvidia/);
-  expect(generated.model).toContain('nemotron');
+  expect(generated.provider).toMatch(/^deepseek/);
+  expect(generated.model).toContain('deepseek');
   if (generated.content.verification.status !== 'verified') {
-    expect(generated.content.verification.issues.join(' ')).toMatch(/OpenAI verification was unavailable/i);
+    expect(generated.content.verification.issues.join(' ')).toMatch(/DeepSeek verification was unavailable/i);
   }
   expect(extracted.value).toMatch(/Sequoia/i);
   expect(extracted.value).not.toMatch(/\[\s*\d+(?:\s*,\s*\d+)+\s*\]/);

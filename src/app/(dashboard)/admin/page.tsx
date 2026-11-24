@@ -297,7 +297,7 @@ export default function AdminPage() {
                   <div className="h-full bg-accent-green" style={{ width: '17.4%' }} />
                 </div>
                 <div className="flex justify-between">
-                  <span>OpenAI Tokens</span>
+                  <span>DeepSeek Tokens</span>
                   <span className="font-medium">1.2M / 50M</span>
                 </div>
                 <div className="w-full h-2 bg-bg-tertiary rounded-full overflow-hidden">
