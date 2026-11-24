@@ -1,9 +1,9 @@
 import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/api/errors';
 import { createServerClient } from '@/lib/supabase/server';
 
-const ALLOWED_TOPICS = new Set(['foundation_models', 'infrastructure', 'applications', 'robotics', 'hardware']);
-const ALLOWED_GEOS = new Set(['us', 'india', 'eu', 'uk', 'israel', 'sea']);
-const ALLOWED_STAGES = new Set(['pre_seed', 'seed', 'series_a', 'series_b', 'growth']);
+const ALLOWED_TOPICS = new Set(['foundation_models', 'infrastructure', 'applications', 'robotics', 'hardware', 'research', 'other']);
+const ALLOWED_GEOS = new Set(['us', 'india', 'eu', 'israel', 'canada', 'uk', 'sea', 'global']);
+const ALLOWED_STAGES = new Set(['pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d', 'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt', 'convertible', 'safe', 'other']);
 const MAX_PER_LIST = 20;
 
 function sanitizeList(value: unknown, allowed: Set<string>): string[] {
