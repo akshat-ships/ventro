@@ -90,6 +90,10 @@ jobs:
           PERIOD_START="$(date -u -d '90 days ago' +'%Y-%m-%dT00:00:00Z')"
           npm run answers:compute -- --period-start="$PERIOD_START" --period-end="$PERIOD_END"
 
+      - name: Alert on stale or failing connectors
+        if: always()
+        run: npx jiti scripts/pipeline-alert.ts
+
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -57,8 +57,10 @@ function loadFetcher(supabase, feedItems) {
     require: function(id) {
       if (id === '@/lib/supabase/ingestion') return { ingestionSupabase: supabase };
       if (id === '@/lib/r2/client') return { generateR2Key: function() { return ''; }, uploadToR2: function() { return Promise.resolve({ success: true }); } };
-      if (id === 'rss-parser') return function() { this.parseURL = function() { return Promise.resolve({ items: feedItems }); }; };
+      if (id === 'rss-parser') return function() { this.parseString = function() { return Promise.resolve({ items: feedItems }); }; this.parseURL = function() { return Promise.resolve({ items: feedItems }); }; };
       if (id === './feed-presentation') return { presentFeedItem: function() { return { imageUrl: null, excerpt: '' }; } };
+      if (id === './connectors/jobs') return { fetchJobs: function() { return Promise.resolve([]); } };
+      if (id === './raw-dump') return { dumpRawResponse: function() { return Promise.resolve({ key: null, stored: true }); } };
       if (id === 'jsdom') return { JSDOM: mockJSDOM };
       if (id === 'crypto') return require('crypto');
       if (id === '@/lib/intelligence/evidence/with-repository') {
@@ -139,6 +141,8 @@ function loadFetcher(supabase, feedItems) {
     },
     console: console,
     Date: Date,
+    fetch: function() { return Promise.resolve({ ok: true, text: function() { return Promise.resolve('<rss/>'); }, headers: { get: function() { return null; } } }); },
+    AbortSignal: AbortSignal,
     Set: Set,
     Map: Map,
     TextEncoder: require('util').TextEncoder,

@@ -17,7 +17,7 @@ export type Stage = 'pre_seed' | 'seed' | 'series_a' | 'series_b' | 'series_c' |
 
 export type VerificationStatus = 'verified' | 'partial' | 'unverified' | 'conflicted';
 
-export type SourceMethod = 'rss' | 'api' | 'html' | 'sitemap' | 'search';
+export type SourceMethod = 'rss' | 'api' | 'html' | 'sitemap' | 'search' | 'jobs';
 
 export type ReusePermission = 'full_text' | 'summary_only' | 'metadata_only' | 'link_only' | 'unknown';
 

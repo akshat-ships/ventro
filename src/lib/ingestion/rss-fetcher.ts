@@ -6,6 +6,8 @@ import crypto from 'crypto';
 import { JSDOM } from 'jsdom';
 import { presentFeedItem } from './feed-presentation';
 import { evidenceCore } from '@/lib/intelligence/evidence/with-repository';
+import { fetchJobs } from './connectors/jobs';
+import { dumpRawResponse } from './raw-dump';
 
 const parser = new Parser({ customFields: { item: [
   ['media:content', 'media:content', { keepArray: true }],
@@ -142,6 +144,14 @@ async function fetchHTML(source: SourceConnector): Promise<FetchResult[]> {
       }
 
       const html = await response.text();
+      await dumpRawResponse({
+        sourceId: source.source_id,
+        url,
+        body: html,
+        contentType: response.headers.get('content-type') || 'text/html',
+        fetchedAt: new Date().toISOString(),
+        accessMethod: 'html',
+      });
       const extracted = extractFromHTML(html, url);
 
       if (!extracted.title || !extracted.content) {
@@ -238,7 +248,21 @@ async function fetchRSS(source: SourceConnector): Promise<FetchResult[]> {
   
   for (const feedUrl of feedUrls) {
     try {
-      const feed = await parser.parseURL(feedUrl);
+      const xmlResponse = await fetch(feedUrl, {
+        headers: { 'User-Agent': 'VentroBot/1.0 (+https://ventro.ai/bot)', Accept: 'application/rss+xml, application/xml, text/xml, */*' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!xmlResponse.ok) throw new Error(`HTTP ${xmlResponse.status}`);
+      const xml = await xmlResponse.text();
+      await dumpRawResponse({
+        sourceId: source.source_id,
+        url: feedUrl,
+        body: xml,
+        contentType: xmlResponse.headers.get('content-type') || 'application/xml',
+        fetchedAt: new Date().toISOString(),
+        accessMethod: 'rss',
+      });
+      const feed = await parser.parseString(xml);
       const results: FetchResult[] = [];
 
       for (const item of feed.items) {
@@ -780,6 +804,9 @@ export async function runIngestionForSource(sourceId: string): Promise<Ingestion
         break;
       case 'api':
         results = await fetchAPI(source);
+        break;
+      case 'jobs':
+        results = await fetchJobs(source);
         break;
       default:
         throw new Error(`Unsupported access method: ${source.access_method}`);
