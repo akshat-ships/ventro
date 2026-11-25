@@ -1,6 +1,6 @@
 -- Personalized, evidence-grounded research reports generated for an authenticated user.
 
-CREATE TABLE public.personalized_reports (
+CREATE TABLE IF NOT EXISTS public.personalized_reports (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   title TEXT NOT NULL CHECK (char_length(title) BETWEEN 3 AND 140),
@@ -31,31 +31,40 @@ CREATE TABLE public.personalized_reports (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX personalized_reports_user_created_idx
+CREATE INDEX IF NOT EXISTS personalized_reports_user_created_idx
   ON public.personalized_reports (user_id, created_at DESC);
-CREATE INDEX personalized_reports_active_idx
+CREATE INDEX IF NOT EXISTS personalized_reports_active_idx
   ON public.personalized_reports (user_id, status)
   WHERE status IN ('queued', 'generating');
 
+DROP TRIGGER IF EXISTS update_personalized_reports_updated_at ON public.personalized_reports;
 CREATE TRIGGER update_personalized_reports_updated_at
   BEFORE UPDATE ON public.personalized_reports
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 ALTER TABLE public.personalized_reports ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own personalized reports"
+  ON public.personalized_reports;
 CREATE POLICY "Users can read own personalized reports"
   ON public.personalized_reports FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can create own personalized reports"
+  ON public.personalized_reports;
 CREATE POLICY "Users can create own personalized reports"
   ON public.personalized_reports FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own personalized reports"
+  ON public.personalized_reports;
 CREATE POLICY "Users can update own personalized reports"
   ON public.personalized_reports FOR UPDATE
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete own personalized reports"
+  ON public.personalized_reports;
 CREATE POLICY "Users can delete own personalized reports"
   ON public.personalized_reports FOR DELETE
   USING (auth.uid() = user_id);

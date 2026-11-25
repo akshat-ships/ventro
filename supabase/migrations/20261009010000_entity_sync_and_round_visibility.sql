@@ -4,8 +4,17 @@ ALTER TYPE public.pipeline_type ADD VALUE IF NOT EXISTS 'entity_sync';
 
 ALTER TABLE public.yc_batches
   DROP CONSTRAINT IF EXISTS yc_batches_season_check;
-ALTER TABLE public.yc_batches
-  ADD CONSTRAINT yc_batches_season_check CHECK (season IN ('W', 'P', 'S', 'F'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'yc_batches_season_check'
+      AND conrelid = 'public.yc_batches'::regclass
+  ) THEN
+    ALTER TABLE public.yc_batches
+      ADD CONSTRAINT yc_batches_season_check CHECK (season IN ('W', 'P', 'S', 'F'));
+  END IF;
+END $$;
 
 ALTER TABLE public.fund_portfolio
   ADD COLUMN IF NOT EXISTS source_url TEXT,

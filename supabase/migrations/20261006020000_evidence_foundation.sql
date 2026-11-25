@@ -25,7 +25,7 @@ COMMENT ON COLUMN public.source_connectors.independence_group IS 'Explicit indep
 -- ============================================
 -- SOURCE DOCUMENTS (Canonical identity per connector + URL)
 -- ============================================
-CREATE TABLE public.source_documents (
+CREATE TABLE IF NOT EXISTS public.source_documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   source_id TEXT NOT NULL REFERENCES public.source_connectors(source_id),
   canonical_url TEXT NOT NULL,
@@ -48,7 +48,7 @@ COMMENT ON COLUMN public.source_documents.latest_version_id IS 'Pointer to the l
 -- ============================================
 -- DOCUMENT VERSIONS (Immutable content snapshots)
 -- ============================================
-CREATE TABLE public.document_versions (
+CREATE TABLE IF NOT EXISTS public.document_versions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   source_document_id UUID NOT NULL REFERENCES public.source_documents(id) ON DELETE CASCADE,
   content_hash TEXT NOT NULL,
@@ -74,22 +74,26 @@ COMMENT ON COLUMN public.document_versions.supersedes_version_id IS 'Previous ve
 COMMENT ON COLUMN public.document_versions.rights_snapshot IS 'Rights snapshot at time of storage: {can_store_raw, can_store_full_text, max_retention_days, attribution_required}';
 
 -- Add FK from source_documents to document_versions
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'source_documents_latest_version_fkey' AND conrelid = 'public.source_documents'::regclass) THEN
 ALTER TABLE public.source_documents
 ADD CONSTRAINT source_documents_latest_version_fkey
 FOREIGN KEY (latest_version_id) REFERENCES public.document_versions(id);
+END IF;
+END $$;
 
 -- ============================================
 -- MODEL/EXTRACTION RUNS
 -- ============================================
-CREATE TYPE public.model_run_kind AS ENUM (
+DO $$ BEGIN CREATE TYPE public.model_run_kind AS ENUM (
   'deterministic_extraction',
   'model_extraction',
   'classification',
   'resolution',
   'narration'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TABLE public.model_runs (
+CREATE TABLE IF NOT EXISTS public.model_runs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   run_kind public.model_run_kind NOT NULL,
   provider TEXT,
@@ -118,7 +122,7 @@ COMMENT ON COLUMN public.model_runs.input_checksum IS 'Checksum of inputs for re
 -- ============================================
 -- CLAIMS
 -- ============================================
-CREATE TYPE public.claim_type AS ENUM (
+DO $$ BEGIN CREATE TYPE public.claim_type AS ENUM (
   'funding_amount',
   'funding_stage',
   'announced_date',
@@ -128,17 +132,17 @@ CREATE TYPE public.claim_type AS ENUM (
   'company_stage',
   'yc_batch',
   'other'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.publication_status AS ENUM (
+DO $$ BEGIN CREATE TYPE public.publication_status AS ENUM (
   'candidate',
   'published',
   'corrected',
   'retracted',
   'rejected'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TABLE public.claims (
+CREATE TABLE IF NOT EXISTS public.claims (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   subject_type TEXT NOT NULL CHECK (subject_type IN ('funding_round', 'round_participant', 'company', 'fund', 'thesis', 'pattern')),
   subject_id UUID NOT NULL,
@@ -166,9 +170,9 @@ COMMENT ON COLUMN public.claims.superseded_by_claim_id IS 'Links to correction/r
 -- ============================================
 -- CLAIM EVIDENCE (Exact spans against normalized text)
 -- ============================================
-CREATE TYPE public.evidence_stance AS ENUM ('supports', 'contradicts', 'context');
+DO $$ BEGIN CREATE TYPE public.evidence_stance AS ENUM ('supports', 'contradicts', 'context'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TABLE public.claim_evidence (
+CREATE TABLE IF NOT EXISTS public.claim_evidence (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE CASCADE,
   document_version_id UUID NOT NULL REFERENCES public.document_versions(id),
@@ -190,7 +194,7 @@ COMMENT ON COLUMN public.claim_evidence.excerpt_checksum IS 'SHA-256 of excerpt 
 -- ============================================
 -- CLAIM BINDINGS (Which claim supports which field)
 -- ============================================
-CREATE TABLE public.claim_bindings (
+CREATE TABLE IF NOT EXISTS public.claim_bindings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE CASCADE,
   record_type TEXT NOT NULL CHECK (record_type IN ('funding_round', 'round_participant')),
@@ -207,7 +211,7 @@ COMMENT ON COLUMN public.claim_bindings.field_name IS 'Field being supported: am
 -- ============================================
 -- ENTITY ALIASES (Deterministic name resolution)
 -- ============================================
-CREATE TABLE public.entity_aliases (
+CREATE TABLE IF NOT EXISTS public.entity_aliases (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_type TEXT NOT NULL CHECK (entity_type IN ('company', 'fund')),
   entity_id UUID NOT NULL,
@@ -224,10 +228,10 @@ COMMENT ON COLUMN public.entity_aliases.provenance_source IS 'Where this alias w
 -- ============================================
 -- RESOLUTION DECISIONS (Auditable entity matching)
 -- ============================================
-CREATE TYPE public.resolution_method AS ENUM ('deterministic', 'model', 'manual');
-CREATE TYPE public.resolution_status AS ENUM ('accepted', 'rejected', 'overridden');
+DO $$ BEGIN CREATE TYPE public.resolution_method AS ENUM ('deterministic', 'model', 'manual'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.resolution_status AS ENUM ('accepted', 'rejected', 'overridden'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TABLE public.resolution_decisions (
+CREATE TABLE IF NOT EXISTS public.resolution_decisions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   input_text TEXT NOT NULL,
   normalized_input TEXT NOT NULL,
@@ -257,49 +261,49 @@ ADD COLUMN IF NOT EXISTS document_version_id UUID REFERENCES public.document_ver
 -- ============================================
 
 -- Source documents
-CREATE INDEX idx_source_documents_source_id ON public.source_documents(source_id);
-CREATE INDEX idx_source_documents_url_hash ON public.source_documents(url_hash);
-CREATE INDEX idx_source_documents_canonical_url ON public.source_documents(canonical_url);
-CREATE INDEX idx_source_documents_domain ON public.source_documents(domain);
+CREATE INDEX IF NOT EXISTS idx_source_documents_source_id ON public.source_documents(source_id);
+CREATE INDEX IF NOT EXISTS idx_source_documents_url_hash ON public.source_documents(url_hash);
+CREATE INDEX IF NOT EXISTS idx_source_documents_canonical_url ON public.source_documents(canonical_url);
+CREATE INDEX IF NOT EXISTS idx_source_documents_domain ON public.source_documents(domain);
 
 -- Document versions
-CREATE INDEX idx_document_versions_source_doc ON public.document_versions(source_document_id);
-CREATE INDEX idx_document_versions_content_hash ON public.document_versions(content_hash);
-CREATE INDEX idx_document_versions_fetched_at ON public.document_versions(fetched_at DESC);
-CREATE INDEX idx_document_versions_normalized_checksum ON public.document_versions(normalized_text_checksum);
+CREATE INDEX IF NOT EXISTS idx_document_versions_source_doc ON public.document_versions(source_document_id);
+CREATE INDEX IF NOT EXISTS idx_document_versions_content_hash ON public.document_versions(content_hash);
+CREATE INDEX IF NOT EXISTS idx_document_versions_fetched_at ON public.document_versions(fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_document_versions_normalized_checksum ON public.document_versions(normalized_text_checksum);
 
 -- Model runs
-CREATE INDEX idx_model_runs_document_version ON public.model_runs(document_version_id);
-CREATE INDEX idx_model_runs_kind_status ON public.model_runs(run_kind, status);
-CREATE INDEX idx_model_runs_started_at ON public.model_runs(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_model_runs_document_version ON public.model_runs(document_version_id);
+CREATE INDEX IF NOT EXISTS idx_model_runs_kind_status ON public.model_runs(run_kind, status);
+CREATE INDEX IF NOT EXISTS idx_model_runs_started_at ON public.model_runs(started_at DESC);
 
 -- Claims
-CREATE INDEX idx_claims_subject ON public.claims(subject_type, subject_id);
-CREATE INDEX idx_claims_type_status ON public.claims(claim_type, publication_status);
-CREATE INDEX idx_claims_effective_at ON public.claims(effective_at DESC);
-CREATE INDEX idx_claims_model_run ON public.claims(model_run_id);
-CREATE INDEX idx_claims_superseded ON public.claims(superseded_by_claim_id);
+CREATE INDEX IF NOT EXISTS idx_claims_subject ON public.claims(subject_type, subject_id);
+CREATE INDEX IF NOT EXISTS idx_claims_type_status ON public.claims(claim_type, publication_status);
+CREATE INDEX IF NOT EXISTS idx_claims_effective_at ON public.claims(effective_at DESC);
+CREATE INDEX IF NOT EXISTS idx_claims_model_run ON public.claims(model_run_id);
+CREATE INDEX IF NOT EXISTS idx_claims_superseded ON public.claims(superseded_by_claim_id);
 
 -- Claim evidence
-CREATE INDEX idx_claim_evidence_claim ON public.claim_evidence(claim_id);
-CREATE INDEX idx_claim_evidence_version ON public.claim_evidence(document_version_id);
-CREATE INDEX idx_claim_evidence_stance ON public.claim_evidence(stance);
+CREATE INDEX IF NOT EXISTS idx_claim_evidence_claim ON public.claim_evidence(claim_id);
+CREATE INDEX IF NOT EXISTS idx_claim_evidence_version ON public.claim_evidence(document_version_id);
+CREATE INDEX IF NOT EXISTS idx_claim_evidence_stance ON public.claim_evidence(stance);
 
 -- Claim bindings
-CREATE INDEX idx_claim_bindings_record ON public.claim_bindings(record_type, record_id);
-CREATE INDEX idx_claim_bindings_field ON public.claim_bindings(record_type, record_id, field_name);
+CREATE INDEX IF NOT EXISTS idx_claim_bindings_record ON public.claim_bindings(record_type, record_id);
+CREATE INDEX IF NOT EXISTS idx_claim_bindings_field ON public.claim_bindings(record_type, record_id, field_name);
 
 -- Entity aliases
-CREATE INDEX idx_entity_aliases_lookup ON public.entity_aliases(entity_type, normalized_alias);
-CREATE INDEX idx_entity_aliases_entity ON public.entity_aliases(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_entity_aliases_lookup ON public.entity_aliases(entity_type, normalized_alias);
+CREATE INDEX IF NOT EXISTS idx_entity_aliases_entity ON public.entity_aliases(entity_type, entity_id);
 
 -- Resolution decisions
-CREATE INDEX idx_resolution_decisions_lookup ON public.resolution_decisions(target_entity_type, normalized_input);
-CREATE INDEX idx_resolution_decisions_status ON public.resolution_decisions(status);
-CREATE INDEX idx_resolution_decisions_entity ON public.resolution_decisions(target_entity_type, resolved_entity_id);
+CREATE INDEX IF NOT EXISTS idx_resolution_decisions_lookup ON public.resolution_decisions(target_entity_type, normalized_input);
+CREATE INDEX IF NOT EXISTS idx_resolution_decisions_status ON public.resolution_decisions(status);
+CREATE INDEX IF NOT EXISTS idx_resolution_decisions_entity ON public.resolution_decisions(target_entity_type, resolved_entity_id);
 
 -- Source archive compatibility
-CREATE INDEX idx_source_archive_document_version ON public.source_archive(document_version_id);
+CREATE INDEX IF NOT EXISTS idx_source_archive_document_version ON public.source_archive(document_version_id);
 
 -- ============================================
 -- ROW LEVEL SECURITY
@@ -778,10 +782,12 @@ GRANT EXECUTE ON FUNCTION public.get_field_evidence(TEXT, UUID, TEXT) TO authent
 -- TRIGGERS
 -- ============================================
 
+DROP TRIGGER IF EXISTS update_source_documents_updated_at ON public.source_documents;
 CREATE TRIGGER update_source_documents_updated_at
   BEFORE UPDATE ON public.source_documents
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_claims_updated_at ON public.claims;
 CREATE TRIGGER update_claims_updated_at
   BEFORE UPDATE ON public.claims
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

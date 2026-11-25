@@ -19,7 +19,7 @@
 -- ============================================
 
 -- User profiles (extends auth.users)
-CREATE TABLE public.user_profiles (
+CREATE TABLE IF NOT EXISTS public.user_profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT NOT NULL,
   role TEXT CHECK (role IN ('founder', 'investor', 'analyst', 'student', 'other')),
@@ -36,7 +36,7 @@ CREATE TABLE public.user_profiles (
 );
 
 -- Workspace settings
-CREATE TABLE public.workspace_settings (
+CREATE TABLE IF NOT EXISTS public.workspace_settings (
   user_id UUID PRIMARY KEY REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   feed_ranking_weights JSONB DEFAULT '{"follow_fund": 1.0, "follow_company": 0.8, "topic_match": 0.6, "geography_match": 0.4, "stage_match": 0.3}',
   alert_frequency TEXT DEFAULT 'daily' CHECK (alert_frequency IN ('instant', 'daily', 'weekly')),
@@ -50,7 +50,7 @@ CREATE TABLE public.workspace_settings (
 -- ============================================
 
 -- Companies
-CREATE TABLE public.companies (
+CREATE TABLE IF NOT EXISTS public.companies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   canonical_name TEXT NOT NULL,
   canonical_domain TEXT,
@@ -72,7 +72,7 @@ CREATE TABLE public.companies (
 );
 
 -- Company aliases (for renames/mergers)
-CREATE TABLE public.company_aliases (
+CREATE TABLE IF NOT EXISTS public.company_aliases (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
   alias TEXT NOT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE public.company_aliases (
 );
 
 -- Funds / Investment Firms
-CREATE TABLE public.funds (
+CREATE TABLE IF NOT EXISTS public.funds (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   canonical_name TEXT NOT NULL,
   canonical_domain TEXT,
@@ -96,7 +96,7 @@ CREATE TABLE public.funds (
 );
 
 -- Fund vehicles (distinct funds under a firm)
-CREATE TABLE public.fund_vehicles (
+CREATE TABLE IF NOT EXISTS public.fund_vehicles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -108,7 +108,7 @@ CREATE TABLE public.fund_vehicles (
 );
 
 -- Stated thesis excerpts (from official sources)
-CREATE TABLE public.stated_thesis (
+CREATE TABLE IF NOT EXISTS public.stated_thesis (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   text TEXT NOT NULL,
@@ -119,7 +119,7 @@ CREATE TABLE public.stated_thesis (
 );
 
 -- Observed thesis (inferred from portfolio)
-CREATE TABLE public.observed_thesis (
+CREATE TABLE IF NOT EXISTS public.observed_thesis (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   methodology TEXT NOT NULL,
@@ -133,7 +133,7 @@ CREATE TABLE public.observed_thesis (
 );
 
 -- Fund portfolio companies (many-to-many)
-CREATE TABLE public.fund_portfolio (
+CREATE TABLE IF NOT EXISTS public.fund_portfolio (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
@@ -145,7 +145,7 @@ CREATE TABLE public.fund_portfolio (
 );
 
 -- Individual investments (round participation)
-CREATE TABLE public.investments (
+CREATE TABLE IF NOT EXISTS public.investments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   fund_vehicle_id UUID REFERENCES public.fund_vehicles(id) ON DELETE SET NULL,
@@ -168,7 +168,7 @@ CREATE TABLE public.investments (
 -- ============================================
 
 -- News stories (deduplicated clusters)
-CREATE TABLE public.stories (
+CREATE TABLE IF NOT EXISTS public.stories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   canonical_url TEXT NOT NULL UNIQUE,
   content_hash TEXT NOT NULL,
@@ -186,7 +186,7 @@ CREATE TABLE public.stories (
 );
 
 -- Story-company associations
-CREATE TABLE public.story_companies (
+CREATE TABLE IF NOT EXISTS public.story_companies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   story_id UUID NOT NULL REFERENCES public.stories(id) ON DELETE CASCADE,
   company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
@@ -195,7 +195,7 @@ CREATE TABLE public.story_companies (
 );
 
 -- Story-investor associations
-CREATE TABLE public.story_investors (
+CREATE TABLE IF NOT EXISTS public.story_investors (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   story_id UUID NOT NULL REFERENCES public.stories(id) ON DELETE CASCADE,
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
@@ -204,7 +204,7 @@ CREATE TABLE public.story_investors (
 );
 
 -- Story sources (original articles)
-CREATE TABLE public.story_sources (
+CREATE TABLE IF NOT EXISTS public.story_sources (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   story_id UUID NOT NULL REFERENCES public.stories(id) ON DELETE CASCADE,
   source_url TEXT NOT NULL,
@@ -221,7 +221,7 @@ CREATE TABLE public.story_sources (
 -- ============================================
 
 -- Source connectors registry
-CREATE TABLE public.source_connectors (
+CREATE TABLE IF NOT EXISTS public.source_connectors (
   source_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   category TEXT CHECK (category IN ('vc_blog', 'company_blog', 'news_aggregator', 'government', 'developer_platform', 'yc', 'search')),
@@ -246,7 +246,7 @@ CREATE TABLE public.source_connectors (
 );
 
 -- Source fetch logs
-CREATE TABLE public.source_fetch_logs (
+CREATE TABLE IF NOT EXISTS public.source_fetch_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   source_id TEXT NOT NULL REFERENCES public.source_connectors(source_id),
   url TEXT NOT NULL,
@@ -262,7 +262,7 @@ CREATE TABLE public.source_fetch_logs (
 );
 
 -- Source archive (raw content stored in R2)
-CREATE TABLE public.source_archive (
+CREATE TABLE IF NOT EXISTS public.source_archive (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   source_id TEXT NOT NULL REFERENCES public.source_connectors(source_id),
   url TEXT NOT NULL,
@@ -282,7 +282,7 @@ CREATE TABLE public.source_archive (
 -- ============================================
 
 -- Funding rounds (canonical round per company/date/stage)
-CREATE TABLE public.funding_rounds (
+CREATE TABLE IF NOT EXISTS public.funding_rounds (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
   announced_date TIMESTAMPTZ NOT NULL,
@@ -304,7 +304,7 @@ CREATE TABLE public.funding_rounds (
 );
 
 -- Round participants (firm/vehicle/role per participant)
-CREATE TABLE public.round_participants (
+CREATE TABLE IF NOT EXISTS public.round_participants (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   round_id UUID NOT NULL REFERENCES public.funding_rounds(id) ON DELETE CASCADE,
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
@@ -326,7 +326,7 @@ CREATE TABLE public.round_participants (
 -- ============================================
 
 -- YC Batches table
-CREATE TABLE public.yc_batches (
+CREATE TABLE IF NOT EXISTS public.yc_batches (
   id TEXT PRIMARY KEY,
   batch_name TEXT NOT NULL,
   season TEXT NOT NULL CHECK (season IN ('W', 'S')),
@@ -341,7 +341,7 @@ CREATE TABLE public.yc_batches (
 );
 
 -- YC Batch Companies join table
-CREATE TABLE public.yc_batch_companies (
+CREATE TABLE IF NOT EXISTS public.yc_batch_companies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   batch_id TEXT NOT NULL REFERENCES public.yc_batches(id) ON DELETE CASCADE,
   company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
@@ -355,7 +355,7 @@ CREATE TABLE public.yc_batch_companies (
 -- ============================================
 
 -- Follows
-CREATE TABLE public.follows (
+CREATE TABLE IF NOT EXISTS public.follows (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   entity_type TEXT CHECK (entity_type IN ('fund', 'company')),
@@ -365,7 +365,7 @@ CREATE TABLE public.follows (
 );
 
 -- Saved items
-CREATE TABLE public.saved_items (
+CREATE TABLE IF NOT EXISTS public.saved_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   item_type TEXT CHECK (item_type IN ('story', 'company', 'fund', 'pattern')),
@@ -375,7 +375,7 @@ CREATE TABLE public.saved_items (
 );
 
 -- Private workspace notes
-CREATE TABLE public.workspace_notes (
+CREATE TABLE IF NOT EXISTS public.workspace_notes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   entity_type TEXT CHECK (entity_type IN ('company', 'fund', 'pattern')),
@@ -387,7 +387,7 @@ CREATE TABLE public.workspace_notes (
 );
 
 -- Alert rules
-CREATE TABLE public.alert_rules (
+CREATE TABLE IF NOT EXISTS public.alert_rules (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   entity_type TEXT CHECK (entity_type IN ('fund', 'company')),
@@ -403,7 +403,7 @@ CREATE TABLE public.alert_rules (
 );
 
 -- Notification queue
-CREATE TABLE public.notifications (
+CREATE TABLE IF NOT EXISTS public.notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   alert_rule_id UUID REFERENCES public.alert_rules(id) ON DELETE SET NULL,
@@ -422,7 +422,7 @@ CREATE TABLE public.notifications (
 -- TABLES: PATTERNS
 -- ============================================
 
-CREATE TABLE public.patterns (
+CREATE TABLE IF NOT EXISTS public.patterns (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   description TEXT,
@@ -450,7 +450,7 @@ CREATE TABLE public.patterns (
 -- TABLES: COMMUNITY
 -- ============================================
 
-CREATE TABLE public.discussion_threads (
+CREATE TABLE IF NOT EXISTS public.discussion_threads (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_type TEXT CHECK (entity_type IN ('company', 'fund', 'pattern')),
   entity_id UUID NOT NULL,
@@ -459,7 +459,7 @@ CREATE TABLE public.discussion_threads (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE public.discussion_comments (
+CREATE TABLE IF NOT EXISTS public.discussion_comments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   thread_id UUID NOT NULL REFERENCES public.discussion_threads(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
@@ -477,7 +477,7 @@ CREATE TABLE public.discussion_comments (
 -- TABLES: ADMIN & AUDIT
 -- ============================================
 
-CREATE TABLE public.admin_audit_log (
+CREATE TABLE IF NOT EXISTS public.admin_audit_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id UUID REFERENCES public.user_profiles(id),
   action TEXT NOT NULL,
@@ -489,7 +489,7 @@ CREATE TABLE public.admin_audit_log (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE public.entitlement_audit (
+CREATE TABLE IF NOT EXISTS public.entitlement_audit (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   previous_entitlement TEXT,
@@ -504,14 +504,14 @@ CREATE TABLE public.entitlement_audit (
 -- Human review is an authenticated, atomic database transition. Never grant direct
 -- browser update policies on the reviewed tables.
 -- user_profiles.role is user-editable in the base schema, so it is NOT an admin authority.
-CREATE TABLE public.admin_users (
+CREATE TABLE IF NOT EXISTS public.admin_users (
   user_id UUID PRIMARY KEY REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon, authenticated;
 
-CREATE TABLE public.admin_review_events (
+CREATE TABLE IF NOT EXISTS public.admin_review_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   item_kind TEXT NOT NULL CHECK (item_kind IN ('story', 'funding_round', 'round_participant', 'pattern')),
   item_id UUID NOT NULL,
@@ -523,7 +523,7 @@ CREATE TABLE public.admin_review_events (
   reviewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX admin_review_events_item_idx
+CREATE INDEX IF NOT EXISTS admin_review_events_item_idx
   ON public.admin_review_events (item_kind, item_id, reviewed_at DESC);
 
 ALTER TABLE public.admin_review_events ENABLE ROW LEVEL SECURITY;
@@ -533,7 +533,7 @@ REVOKE ALL ON public.admin_review_events FROM anon, authenticated;
 -- TABLES: BILLING (Phase 7 - tables exist but payment endpoints disabled)
 -- ============================================
 
-CREATE TABLE public.subscriptions (
+CREATE TABLE IF NOT EXISTS public.subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   plan TEXT NOT NULL DEFAULT 'monthly' CHECK (plan IN ('monthly')),
@@ -556,7 +556,7 @@ CREATE TABLE public.subscriptions (
   UNIQUE(user_id)
 );
 
-CREATE TABLE public.invoices (
+CREATE TABLE IF NOT EXISTS public.invoices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   subscription_id UUID NOT NULL REFERENCES public.subscriptions(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
@@ -577,7 +577,7 @@ CREATE TABLE public.invoices (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE public.billing_events (
+CREATE TABLE IF NOT EXISTS public.billing_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   subscription_id UUID REFERENCES public.subscriptions(id) ON DELETE SET NULL,
@@ -951,24 +951,43 @@ ON public.user_profiles TO authenticated;
 -- ============================================
 
 -- Updated_at triggers
+DROP TRIGGER IF EXISTS update_user_profiles_updated_at ON public.user_profiles;
 CREATE TRIGGER update_user_profiles_updated_at BEFORE UPDATE ON public.user_profiles FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_workspace_settings_updated_at ON public.workspace_settings;
 CREATE TRIGGER update_workspace_settings_updated_at BEFORE UPDATE ON public.workspace_settings FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_companies_updated_at ON public.companies;
 CREATE TRIGGER update_companies_updated_at BEFORE UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_funds_updated_at ON public.funds;
 CREATE TRIGGER update_funds_updated_at BEFORE UPDATE ON public.funds FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_fund_vehicles_updated_at ON public.fund_vehicles;
 CREATE TRIGGER update_fund_vehicles_updated_at BEFORE UPDATE ON public.fund_vehicles FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_investments_updated_at ON public.investments;
 CREATE TRIGGER update_investments_updated_at BEFORE UPDATE ON public.investments FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_stories_updated_at ON public.stories;
 CREATE TRIGGER update_stories_updated_at BEFORE UPDATE ON public.stories FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_source_connectors_updated_at ON public.source_connectors;
 CREATE TRIGGER update_source_connectors_updated_at BEFORE UPDATE ON public.source_connectors FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_workspace_notes_updated_at ON public.workspace_notes;
 CREATE TRIGGER update_workspace_notes_updated_at BEFORE UPDATE ON public.workspace_notes FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_alert_rules_updated_at ON public.alert_rules;
 CREATE TRIGGER update_alert_rules_updated_at BEFORE UPDATE ON public.alert_rules FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_patterns_updated_at ON public.patterns;
 CREATE TRIGGER update_patterns_updated_at BEFORE UPDATE ON public.patterns FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_discussion_threads_updated_at ON public.discussion_threads;
 CREATE TRIGGER update_discussion_threads_updated_at BEFORE UPDATE ON public.discussion_threads FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_discussion_comments_updated_at ON public.discussion_comments;
 CREATE TRIGGER update_discussion_comments_updated_at BEFORE UPDATE ON public.discussion_comments FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_funding_rounds_updated_at ON public.funding_rounds;
 CREATE TRIGGER update_funding_rounds_updated_at BEFORE UPDATE ON public.funding_rounds FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_round_participants_updated_at ON public.round_participants;
 CREATE TRIGGER update_round_participants_updated_at BEFORE UPDATE ON public.round_participants FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_yc_batches_updated_at ON public.yc_batches;
 CREATE TRIGGER update_yc_batches_updated_at BEFORE UPDATE ON public.yc_batches FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_subscriptions_updated_at ON public.subscriptions;
 CREATE TRIGGER update_subscriptions_updated_at BEFORE UPDATE ON public.subscriptions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_invoices_updated_at ON public.invoices;
 CREATE TRIGGER update_invoices_updated_at BEFORE UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_billing_events_updated_at ON public.billing_events;
 CREATE TRIGGER update_billing_events_updated_at BEFORE UPDATE ON public.billing_events FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- Handle new user signup - create profile
@@ -995,43 +1014,56 @@ ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_review_events ENABLE ROW LEVEL SECURITY;
 
 -- Users can only see/edit their own data
+DROP POLICY IF EXISTS "Users can view own profile" ON public.user_profiles;
 CREATE POLICY "Users can view own profile" ON public.user_profiles
   FOR SELECT USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can update own profile (non-sensitive)" ON public.user_profiles;
 CREATE POLICY "Users can update own profile (non-sensitive)" ON public.user_profiles
   FOR UPDATE USING (auth.uid() = id)
   WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can view own workspace settings" ON public.workspace_settings;
 CREATE POLICY "Users can view own workspace settings" ON public.workspace_settings
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own workspace settings" ON public.workspace_settings;
 CREATE POLICY "Users can update own workspace settings" ON public.workspace_settings
   FOR UPDATE USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own follows" ON public.follows;
 CREATE POLICY "Users can manage own follows" ON public.follows
   FOR ALL USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own saved items" ON public.saved_items;
 CREATE POLICY "Users can manage own saved items" ON public.saved_items
   FOR ALL USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own notes" ON public.workspace_notes;
 CREATE POLICY "Users can manage own notes" ON public.workspace_notes
   FOR ALL USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own alert rules" ON public.alert_rules;
 CREATE POLICY "Users can manage own alert rules" ON public.alert_rules
   FOR ALL USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can view own notifications" ON public.notifications;
 CREATE POLICY "Users can view own notifications" ON public.notifications
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own notifications" ON public.notifications;
 CREATE POLICY "Users can update own notifications" ON public.notifications
   FOR UPDATE USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can create comments" ON public.discussion_comments;
 CREATE POLICY "Users can create comments" ON public.discussion_comments
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own comments" ON public.discussion_comments;
 CREATE POLICY "Users can update own comments" ON public.discussion_comments
   FOR UPDATE USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Anyone can view published comments" ON public.discussion_comments;
 CREATE POLICY "Anyone can view published comments" ON public.discussion_comments
   FOR SELECT USING (is_hidden = FALSE);
 
@@ -1049,36 +1081,47 @@ ALTER TABLE public.yc_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.yc_batch_companies ENABLE ROW LEVEL SECURITY;
 
 -- Public profiles: basic info visible to all
+DROP POLICY IF EXISTS "Public can view company profiles" ON public.companies;
 CREATE POLICY "Public can view company profiles" ON public.companies
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view fund profiles" ON public.funds;
 CREATE POLICY "Public can view fund profiles" ON public.funds
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view stories" ON public.stories;
 CREATE POLICY "Public can view stories" ON public.stories
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view stated thesis excerpts" ON public.stated_thesis;
 CREATE POLICY "Public can view stated thesis excerpts" ON public.stated_thesis
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Authenticated can view observed thesis" ON public.observed_thesis;
 CREATE POLICY "Authenticated can view observed thesis" ON public.observed_thesis
   FOR SELECT USING (auth.role() = 'authenticated');
 
+DROP POLICY IF EXISTS "Public can view investments" ON public.investments;
 CREATE POLICY "Public can view investments" ON public.investments
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view published patterns" ON public.patterns;
 CREATE POLICY "Public can view published patterns" ON public.patterns
   FOR SELECT USING (status = 'published');
 
+DROP POLICY IF EXISTS "Public can view funding rounds" ON public.funding_rounds;
 CREATE POLICY "Public can view funding rounds" ON public.funding_rounds
   FOR SELECT USING (verification_status IN ('verified', 'partial'));
 
+DROP POLICY IF EXISTS "Public can view round participants" ON public.round_participants;
 CREATE POLICY "Public can view round participants" ON public.round_participants
   FOR SELECT USING (verification_status IN ('verified', 'partial'));
 
+DROP POLICY IF EXISTS "Public can view YC batches" ON public.yc_batches;
 CREATE POLICY "Public can view YC batches" ON public.yc_batches
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view YC batch companies" ON public.yc_batch_companies;
 CREATE POLICY "Public can view YC batch companies" ON public.yc_batch_companies
   FOR SELECT USING (true);
 
@@ -1089,110 +1132,110 @@ CREATE POLICY "Public can view YC batch companies" ON public.yc_batch_companies
 -- ============================================
 
 -- Companies
-CREATE INDEX idx_companies_name ON public.companies(canonical_name);
-CREATE INDEX idx_companies_domain ON public.companies(canonical_domain);
-CREATE INDEX idx_companies_ai_tags ON public.companies USING GIN(ai_tags);
-CREATE INDEX idx_companies_geo ON public.companies(hq_country);
-CREATE INDEX idx_companies_stage ON public.companies(stage);
-CREATE INDEX idx_companies_verification ON public.companies(verification_status);
+CREATE INDEX IF NOT EXISTS idx_companies_name ON public.companies(canonical_name);
+CREATE INDEX IF NOT EXISTS idx_companies_domain ON public.companies(canonical_domain);
+CREATE INDEX IF NOT EXISTS idx_companies_ai_tags ON public.companies USING GIN(ai_tags);
+CREATE INDEX IF NOT EXISTS idx_companies_geo ON public.companies(hq_country);
+CREATE INDEX IF NOT EXISTS idx_companies_stage ON public.companies(stage);
+CREATE INDEX IF NOT EXISTS idx_companies_verification ON public.companies(verification_status);
 
 -- Funds
-CREATE INDEX idx_funds_name ON public.funds(canonical_name);
-CREATE INDEX idx_funds_domain ON public.funds(canonical_domain);
-CREATE INDEX idx_funds_type ON public.funds(firm_type);
-CREATE INDEX idx_funds_geo ON public.funds(hq_country);
+CREATE INDEX IF NOT EXISTS idx_funds_name ON public.funds(canonical_name);
+CREATE INDEX IF NOT EXISTS idx_funds_domain ON public.funds(canonical_domain);
+CREATE INDEX IF NOT EXISTS idx_funds_type ON public.funds(firm_type);
+CREATE INDEX IF NOT EXISTS idx_funds_geo ON public.funds(hq_country);
 
 -- Investments
-CREATE INDEX idx_investments_fund ON public.investments(fund_id);
-CREATE INDEX idx_investments_company ON public.investments(company_id);
-CREATE INDEX idx_investments_date ON public.investments(announced_date DESC);
-CREATE INDEX idx_investments_stage ON public.investments(round_stage);
-CREATE INDEX idx_investments_verification ON public.investments(verification_status);
+CREATE INDEX IF NOT EXISTS idx_investments_fund ON public.investments(fund_id);
+CREATE INDEX IF NOT EXISTS idx_investments_company ON public.investments(company_id);
+CREATE INDEX IF NOT EXISTS idx_investments_date ON public.investments(announced_date DESC);
+CREATE INDEX IF NOT EXISTS idx_investments_stage ON public.investments(round_stage);
+CREATE INDEX IF NOT EXISTS idx_investments_verification ON public.investments(verification_status);
 
 -- Stories
-CREATE INDEX idx_stories_date ON public.stories(event_date DESC);
-CREATE INDEX idx_stories_publisher ON public.stories(publisher);
-CREATE INDEX idx_stories_topics ON public.stories USING GIN(ai_topics);
-CREATE INDEX idx_stories_geography ON public.stories(geography);
-CREATE INDEX idx_stories_event_type ON public.stories(event_type);
-CREATE INDEX idx_stories_verification ON public.stories(verification_label);
+CREATE INDEX IF NOT EXISTS idx_stories_date ON public.stories(event_date DESC);
+CREATE INDEX IF NOT EXISTS idx_stories_publisher ON public.stories(publisher);
+CREATE INDEX IF NOT EXISTS idx_stories_topics ON public.stories USING GIN(ai_topics);
+CREATE INDEX IF NOT EXISTS idx_stories_geography ON public.stories(geography);
+CREATE INDEX IF NOT EXISTS idx_stories_event_type ON public.stories(event_type);
+CREATE INDEX IF NOT EXISTS idx_stories_verification ON public.stories(verification_label);
 
 -- Story associations
-CREATE INDEX idx_story_companies_company ON public.story_companies(company_id);
-CREATE INDEX idx_story_investors_fund ON public.story_investors(fund_id);
+CREATE INDEX IF NOT EXISTS idx_story_companies_company ON public.story_companies(company_id);
+CREATE INDEX IF NOT EXISTS idx_story_investors_fund ON public.story_investors(fund_id);
 
 -- Source connectors
-CREATE INDEX idx_source_connectors_status ON public.source_connectors(status);
-CREATE INDEX idx_source_connectors_cadence ON public.source_connectors(cadence);
+CREATE INDEX IF NOT EXISTS idx_source_connectors_status ON public.source_connectors(status);
+CREATE INDEX IF NOT EXISTS idx_source_connectors_cadence ON public.source_connectors(cadence);
 
 -- Fetch logs
-CREATE INDEX idx_fetch_logs_source ON public.source_fetch_logs(source_id);
-CREATE INDEX idx_fetch_logs_fetched_at ON public.source_fetch_logs(fetched_at DESC);
-CREATE INDEX idx_fetch_logs_status ON public.source_fetch_logs(status);
+CREATE INDEX IF NOT EXISTS idx_fetch_logs_source ON public.source_fetch_logs(source_id);
+CREATE INDEX IF NOT EXISTS idx_fetch_logs_fetched_at ON public.source_fetch_logs(fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fetch_logs_status ON public.source_fetch_logs(status);
 
 -- Source archive
-CREATE INDEX idx_source_archive_source ON public.source_archive(source_id);
-CREATE INDEX idx_source_archive_hash ON public.source_archive(content_hash);
+CREATE INDEX IF NOT EXISTS idx_source_archive_source ON public.source_archive(source_id);
+CREATE INDEX IF NOT EXISTS idx_source_archive_hash ON public.source_archive(content_hash);
 
 -- Follows
-CREATE INDEX idx_follows_user ON public.follows(user_id);
-CREATE INDEX idx_follows_entity ON public.follows(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_follows_user ON public.follows(user_id);
+CREATE INDEX IF NOT EXISTS idx_follows_entity ON public.follows(entity_type, entity_id);
 
 -- Alerts
-CREATE INDEX idx_alert_rules_user ON public.alert_rules(user_id);
-CREATE INDEX idx_alert_rules_entity ON public.alert_rules(entity_type, entity_id);
-CREATE INDEX idx_alert_rules_active ON public.alert_rules(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_alert_rules_user ON public.alert_rules(user_id);
+CREATE INDEX IF NOT EXISTS idx_alert_rules_entity ON public.alert_rules(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_alert_rules_active ON public.alert_rules(is_active) WHERE is_active = TRUE;
 
 -- Notifications
-CREATE INDEX idx_notifications_user ON public.notifications(user_id);
-CREATE INDEX idx_notifications_status ON public.notifications(status);
-CREATE INDEX idx_notifications_created ON public.notifications(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON public.notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_status ON public.notifications(status);
+CREATE INDEX IF NOT EXISTS idx_notifications_created ON public.notifications(created_at DESC);
 
 -- Discussion
-CREATE INDEX idx_discussion_threads_entity ON public.discussion_threads(entity_type, entity_id);
-CREATE INDEX idx_discussion_comments_thread ON public.discussion_comments(thread_id);
-CREATE INDEX idx_discussion_comments_user ON public.discussion_comments(user_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_threads_entity ON public.discussion_threads(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_comments_thread ON public.discussion_comments(thread_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_comments_user ON public.discussion_comments(user_id);
 
 -- User profiles trial expiry
-CREATE INDEX idx_user_profiles_trial_expires 
+CREATE INDEX IF NOT EXISTS idx_user_profiles_trial_expires 
 ON public.user_profiles(trial_expires_at) WHERE trial_expires_at IS NOT NULL;
 
 -- Funding rounds
-CREATE INDEX idx_funding_rounds_company ON public.funding_rounds(company_id);
-CREATE INDEX idx_funding_rounds_date ON public.funding_rounds(announced_date DESC);
-CREATE INDEX idx_funding_rounds_stage ON public.funding_rounds(round_stage);
-CREATE INDEX idx_funding_rounds_verification ON public.funding_rounds(verification_status);
+CREATE INDEX IF NOT EXISTS idx_funding_rounds_company ON public.funding_rounds(company_id);
+CREATE INDEX IF NOT EXISTS idx_funding_rounds_date ON public.funding_rounds(announced_date DESC);
+CREATE INDEX IF NOT EXISTS idx_funding_rounds_stage ON public.funding_rounds(round_stage);
+CREATE INDEX IF NOT EXISTS idx_funding_rounds_verification ON public.funding_rounds(verification_status);
 
 -- Round participants
-CREATE INDEX idx_round_participants_round ON public.round_participants(round_id);
-CREATE INDEX idx_round_participants_fund ON public.round_participants(fund_id);
-CREATE INDEX idx_round_participants_role ON public.round_participants(role);
-CREATE INDEX idx_round_participants_verification ON public.round_participants(verification_status);
+CREATE INDEX IF NOT EXISTS idx_round_participants_round ON public.round_participants(round_id);
+CREATE INDEX IF NOT EXISTS idx_round_participants_fund ON public.round_participants(fund_id);
+CREATE INDEX IF NOT EXISTS idx_round_participants_role ON public.round_participants(role);
+CREATE INDEX IF NOT EXISTS idx_round_participants_verification ON public.round_participants(verification_status);
 
 -- YC batches
-CREATE INDEX idx_yc_batches_year_season ON public.yc_batches(year DESC, season DESC);
-CREATE INDEX idx_yc_batch_companies_batch ON public.yc_batch_companies(batch_id);
-CREATE INDEX idx_yc_batch_companies_company ON public.yc_batch_companies(company_id);
-CREATE INDEX idx_yc_batch_companies_ai ON public.yc_batch_companies(is_ai_company) WHERE is_ai_company = TRUE;
+CREATE INDEX IF NOT EXISTS idx_yc_batches_year_season ON public.yc_batches(year DESC, season DESC);
+CREATE INDEX IF NOT EXISTS idx_yc_batch_companies_batch ON public.yc_batch_companies(batch_id);
+CREATE INDEX IF NOT EXISTS idx_yc_batch_companies_company ON public.yc_batch_companies(company_id);
+CREATE INDEX IF NOT EXISTS idx_yc_batch_companies_ai ON public.yc_batch_companies(is_ai_company) WHERE is_ai_company = TRUE;
 
 -- Subscriptions
-CREATE INDEX idx_subscriptions_user ON public.subscriptions(user_id);
-CREATE INDEX idx_subscriptions_status ON public.subscriptions(status);
-CREATE INDEX idx_subscriptions_razorpay_order ON public.subscriptions(razorpay_order_id);
-CREATE INDEX idx_subscriptions_razorpay_sub ON public.subscriptions(razorpay_subscription_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON public.subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON public.subscriptions(status);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_razorpay_order ON public.subscriptions(razorpay_order_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_razorpay_sub ON public.subscriptions(razorpay_subscription_id);
 
 -- Invoices
-CREATE INDEX idx_invoices_subscription ON public.invoices(subscription_id);
-CREATE INDEX idx_invoices_user ON public.invoices(user_id);
-CREATE INDEX idx_invoices_status ON public.invoices(status);
-CREATE INDEX idx_invoices_razorpay_invoice ON public.invoices(razorpay_invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_subscription ON public.invoices(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_user ON public.invoices(user_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON public.invoices(status);
+CREATE INDEX IF NOT EXISTS idx_invoices_razorpay_invoice ON public.invoices(razorpay_invoice_id);
 
 -- Billing events
-CREATE INDEX idx_billing_events_user ON public.billing_events(user_id);
-CREATE INDEX idx_billing_events_subscription ON public.billing_events(subscription_id);
-CREATE INDEX idx_billing_events_type ON public.billing_events(event_type);
-CREATE INDEX idx_billing_events_idempotency ON public.billing_events(idempotency_key);
-CREATE INDEX idx_billing_events_razorpay_event ON public.billing_events(razorpay_event_id);
+CREATE INDEX IF NOT EXISTS idx_billing_events_user ON public.billing_events(user_id);
+CREATE INDEX IF NOT EXISTS idx_billing_events_subscription ON public.billing_events(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_billing_events_type ON public.billing_events(event_type);
+CREATE INDEX IF NOT EXISTS idx_billing_events_idempotency ON public.billing_events(idempotency_key);
+CREATE INDEX IF NOT EXISTS idx_billing_events_razorpay_event ON public.billing_events(razorpay_event_id);
 
 -- ============================================
 -- BILLING TABLES RLS
@@ -1202,12 +1245,15 @@ ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.billing_events ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own subscription" ON public.subscriptions;
 CREATE POLICY "Users can view own subscription" ON public.subscriptions
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can view own invoices" ON public.invoices;
 CREATE POLICY "Users can view own invoices" ON public.invoices
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can view own billing events" ON public.billing_events;
 CREATE POLICY "Users can view own billing events" ON public.billing_events
   FOR SELECT USING (auth.uid() = user_id);
 
