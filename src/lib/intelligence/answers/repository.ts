@@ -20,6 +20,15 @@ function asArray<T>(value: T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [];
 }
 
+// PostgREST often returns an empty `message` with the real cause in code/details/hint.
+function formatDbError(error: Row): string {
+  if (!error || typeof error !== 'object') return String(error);
+  const parts = [error.message, error.details, error.hint, error.code]
+    .filter(part => part !== undefined && part !== null && String(part).length > 0)
+    .map(String);
+  return parts.length > 0 ? parts.join(' | ') : 'empty PostgREST error';
+}
+
 function evidenceCitations(binding: Row): AnswerCitation[] {
   const claim = binding.claims;
   if (!claim || claim.publication_status !== 'published') return [];
@@ -159,7 +168,7 @@ export async function loadAnswerInputBundle(filters: AnswerFilters): Promise<Ans
     ingestionSupabase.from('source_fetch_logs').select('source_id').eq('status', 'success').gte('fetched_at', filters.periodStart).lt('fetched_at', filters.periodEnd).limit(5000),
   ]);
   for (const result of [roundsResult, thesesResult, patternsResult, connectorsResult, fetchLogsResult]) {
-    if (result.error) throw new Error(`ANSWER_INPUT_QUERY_FAILED:${result.error.message}`);
+    if (result.error) throw new Error(`ANSWER_INPUT_QUERY_FAILED:${formatDbError(result.error)}`);
   }
 
   const rounds = asArray<Row>(roundsResult.data);
@@ -172,7 +181,7 @@ export async function loadAnswerInputBundle(filters: AnswerFilters): Promise<Ans
       id, record_type, record_id, field_name,
       claims!inner(id, publication_status, claim_evidence!claim_evidence_claim_id_fkey(id, stance))
     `).in('record_id', recordIds).eq('claims.publication_status', 'published').limit(5000);
-    if (error) throw new Error(`ANSWER_EVIDENCE_QUERY_FAILED:${error.message}`);
+    if (error) throw new Error(`ANSWER_EVIDENCE_QUERY_FAILED:${formatDbError(error)}`);
     bindings = asArray<Row>(data);
   }
   const citationsByRecord = new Map<string, AnswerCitation[]>();
