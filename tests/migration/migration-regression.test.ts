@@ -82,7 +82,7 @@ describe('Migration 20261007030000 — Defect Regression', () => {
     
     expect(idxLine).toBeDefined();
     // Should only index on id, heartbeat_at with status = 'running'
-    expect(idxLine).toMatch(/CREATE INDEX idx_pipeline_runs_stale ON public\.pipeline_runs\(id, heartbeat_at\) WHERE status = 'running'/);
+    expect(idxLine).toMatch(/CREATE INDEX (IF NOT EXISTS )?idx_pipeline_runs_stale ON public\.pipeline_runs\(id, heartbeat_at\) WHERE status = 'running'/);
     // Should NOT have time comparison
     expect(idxLine).not.toMatch(/NOW\(\)/);
     expect(idxLine).not.toMatch(/INTERVAL/);

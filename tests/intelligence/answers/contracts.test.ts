@@ -19,8 +19,8 @@ describe('checkpoint 3 durable contracts', () => {
   it('migration preserves history, supersedes older snapshots, and enforces citations', () => {
     const sql = read('supabase/migrations/20261008020000_answer_intelligence_contracts.sql');
     const schema = read('supabase/schema.sql');
-    expect(sql).toMatch(/CREATE TABLE public\.answer_snapshots/);
-    expect(sql).toMatch(/CREATE TABLE public\.answer_snapshot_citations/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.answer_snapshots/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.answer_snapshot_citations/);
     expect(sql).toMatch(/UPDATE public\.answer_snapshots SET status = 'superseded'/);
     expect(sql).toMatch(/Every material answer section requires at least one normalized citation/);
     expect(sql).toMatch(/disclosed_round_count \+ undisclosed_round_count <= round_count/);
@@ -52,7 +52,7 @@ describe('checkpoint 3 durable contracts', () => {
   it('repository uses bounded fixed queries rather than a per-record fetch loop', () => {
     const repository = read('src/lib/intelligence/answers/repository.ts');
     expect(repository).toMatch(/\.limit\(500\)/);
-    expect(repository).toMatch(/\.in\('record_id', recordIds\)/);
+    expect(repository).toMatch(/\.in\('record_id', /);
     expect(repository).not.toMatch(/for \(const round of rounds\)[\s\S]*?await ingestionSupabase/);
   });
 

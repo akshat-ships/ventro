@@ -16,6 +16,9 @@ describe('entity sync and round visibility migration', () => {
 
   test('does not hide a round when its investor is undisclosed', () => {
     expect(sql).toMatch(/LEFT JOIN public\.round_participants rp/);
-    expect(sql).not.toMatch(/WHERE[\s\S]*AND rp\.verification_status/);
+    // The view's WHERE clause must not filter on rp.verification_status
+    // (participants may keep it in the JOIN's ON clause).
+    const viewSql = sql.slice(sql.indexOf('CREATE OR REPLACE VIEW public.investment_graph'));
+    expect(viewSql).not.toMatch(/WHERE[^;]*AND rp\.verification_status/);
   });
 });
