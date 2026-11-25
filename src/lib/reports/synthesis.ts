@@ -176,6 +176,7 @@ async function callDeepseek(
     ? `${EDITOR_INSTRUCTIONS} Act as the final evidence verifier. Correct unsupported, vague, repetitive, or misleading prose. Ensure each concrete claim is supported by its attached allowed source IDs. Return verdict, issues, and the complete corrected report as JSON.`
     : EDITOR_INSTRUCTIONS;
   const input = verify ? { ...evidencePacket(content, request), analystDraft: draft } : evidencePacket(content, request);
+  const reasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT || 'low';
   const response = await fetchImpl(deepseekEndpoint(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -184,7 +185,8 @@ async function callDeepseek(
       model,
       temperature: 0.2,
       top_p: 0.9,
-      max_tokens: Math.min(14000, 2200 + request.requestedPages * 650),
+      max_tokens: Math.min(16000, 3500 + request.requestedPages * 800),
+      reasoning_effort: reasoningEffort,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: instructions },

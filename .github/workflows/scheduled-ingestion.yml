@@ -54,6 +54,11 @@ jobs:
       TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      # Optional overrides: point at an OpenAI-compatible gateway (e.g. isoquant) instead of api.deepseek.com
+      DEEPSEEK_BASE_URL: ${{ secrets.DEEPSEEK_BASE_URL }}
+      DEEPSEEK_REPORT_MODEL: ${{ secrets.DEEPSEEK_REPORT_MODEL }}
+      DEEPSEEK_ANSWER_MODEL: ${{ secrets.DEEPSEEK_ANSWER_MODEL }}
+      DEEPSEEK_REASONING_EFFORT: ${{ secrets.DEEPSEEK_REASONING_EFFORT }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:

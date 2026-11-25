@@ -142,6 +142,7 @@ async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetch
   if (!apiKey) throw new Error('DEEPSEEK_NOT_CONFIGURED');
   const model = process.env.DEEPSEEK_ANSWER_MODEL || DEEPSEEK_ANSWER_MODEL;
   const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1').replace(/\/$/, '');
+  const reasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT || 'low';
   const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -149,7 +150,8 @@ async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetch
     body: JSON.stringify({
       model,
       temperature: 0.15,
-      max_tokens: 1600,
+      max_tokens: 4000,
+      reasoning_effort: reasoningEffort,
       response_format: { type: 'json_object' },
       messages: [
         {
