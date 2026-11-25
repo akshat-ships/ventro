@@ -165,7 +165,23 @@ export function IntelligenceDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [citation, setCitation] = useState<AnswerCitation | null>(null);
-  const filters = useMemo(() => ({ period: searchParams.get('period') || '90', domain: searchParams.get('domain') || '', geography: searchParams.get('geography') || '', stage: searchParams.get('stage') || '' }), [searchParams]);
+  const urlFilters = useMemo(() => ({ period: searchParams.get('period') || '90', domain: searchParams.get('domain') || '', geography: searchParams.get('geography') || '', stage: searchParams.get('stage') || '' }), [searchParams]);
+  const [watchlist, setWatchlist] = useState<{ domains: string[]; geographies: string[]; stages: string[] } | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/intelligence/watchlist').then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && data?.watchlist) setWatchlist(data.watchlist); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+  // When the visitor has not picked a slice, their watchlist narrows the
+  // answer query to the first saved preference per dimension.
+  const filters = useMemo(() => ({
+    period: urlFilters.period,
+    domain: urlFilters.domain || watchlist?.domains?.[0] || '',
+    geography: urlFilters.geography || watchlist?.geographies?.[0] || '',
+    stage: urlFilters.stage || watchlist?.stages?.[0] || '',
+  }), [urlFilters, watchlist]);
   const requestQuery = useMemo(() => buildDashboardAnswerQuery(filters), [filters]);
   const load = useCallback(async () => {
     setLoading(true); setError(null);
