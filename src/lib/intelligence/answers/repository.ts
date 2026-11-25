@@ -177,12 +177,28 @@ export async function loadAnswerInputBundle(filters: AnswerFilters): Promise<Ans
   const recordIds = [...roundIds, ...participantIds];
   let bindings: Row[] = [];
   if (recordIds.length > 0) {
-    const { data, error } = await ingestionSupabase.from('claim_bindings').select(`
-      id, record_type, record_id, field_name,
-      claims!inner(id, publication_status, claim_evidence!claim_evidence_claim_id_fkey(id, stance))
-    `).in('record_id', recordIds).eq('claims.publication_status', 'published').limit(5000);
-    if (error) throw new Error(`ANSWER_EVIDENCE_QUERY_FAILED:${formatDbError(error)}`);
-    bindings = asArray<Row>(data);
+    // Chunk the .in() filter: thousands of ids in one GET URL get rejected by the
+    // gateway with a non-2xx empty body (surfaces as an empty PostgREST error).
+    const CHUNK_SIZE = 250;
+    const chunks: string[][] = [];
+    for (let i = 0; i < recordIds.length; i += CHUNK_SIZE) {
+      chunks.push(recordIds.slice(i, i + CHUNK_SIZE));
+    }
+    const chunkResults = await Promise.all(chunks.map(chunk =>
+      ingestionSupabase.from('claim_bindings').select(`
+        id, record_type, record_id, field_name,
+        claims!inner(id, publication_status, claim_evidence!claim_evidence_claim_id_fkey(id, stance))
+      `).in('record_id', chunk).eq('claims.publication_status', 'published').limit(5000)
+    ));
+    for (let i = 0; i < chunkResults.length; i++) {
+      const result = chunkResults[i];
+      if (result.error) {
+        throw new Error(
+          `ANSWER_EVIDENCE_QUERY_FAILED (chunk ${i + 1}/${chunks.length}, status ${result.status}):${formatDbError(result.error)} json=${JSON.stringify(result.error)}`,
+        );
+      }
+    }
+    bindings = chunkResults.flatMap(result => asArray<Row>(result.data)).slice(0, 5000);
   }
   const citationsByRecord = new Map<string, AnswerCitation[]>();
   for (const binding of bindings) {
