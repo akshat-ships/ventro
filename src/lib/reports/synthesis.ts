@@ -60,19 +60,6 @@ function unwrapProviderResult(value: unknown): unknown {
   return value;
 }
 
-function responseText(payload: Record<string, unknown>): string {
-  if (typeof payload.output_text === 'string') return payload.output_text;
-  const output = Array.isArray(payload.output) ? payload.output : [];
-  for (const item of output) {
-    if (!item || typeof item !== 'object') continue;
-    const content = Array.isArray((item as { content?: unknown[] }).content) ? (item as { content: unknown[] }).content : [];
-    for (const part of content) {
-      if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') return (part as { text: string }).text;
-    }
-  }
-  return '';
-}
-
 function chatText(payload: Record<string, unknown>): string {
   const choices = Array.isArray(payload.choices) ? payload.choices : [];
   const first = choices[0] as { message?: { content?: unknown } } | undefined;
@@ -170,11 +157,26 @@ const EDITOR_INSTRUCTIONS = [
   'Return exactly this JSON shape: {"executiveSummary":"reader-facing answer","sections":[{"key":"unchanged key","title":"reader-facing heading","summary":{"text":"conclusion","sourceIds":["allowed ID"]},"findings":[{"text":"specific supported finding","sourceIds":["allowed ID"]}]}]}.',
 ].join(' ');
 
-async function callNvidia(content: PersonalizedReportContent, request: ReportRequest, fetchImpl: FetchLike): Promise<{ result: ProviderResult; model: string }> {
-  const apiKey = process.env.NVIDIA_API_KEY;
-  if (!apiKey) throw new Error('NVIDIA_NOT_CONFIGURED');
-  const model = process.env.NVIDIA_REPORT_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
-  const response = await fetchImpl('https://integrate.api.nvidia.com/v1/chat/completions', {
+function deepseekEndpoint(): string {
+  return `${(process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1').replace(/\/$/, '')}/chat/completions`;
+}
+
+async function callDeepseek(
+  content: PersonalizedReportContent,
+  request: ReportRequest,
+  fetchImpl: FetchLike,
+  mode: 'draft' | 'verify',
+  draft?: ProviderResult,
+): Promise<{ result: ProviderResult; model: string; issues: string[] }> {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_NOT_CONFIGURED');
+  const model = process.env.DEEPSEEK_REPORT_MODEL || 'deepseek-chat';
+  const verify = mode === 'verify';
+  const instructions = verify
+    ? `${EDITOR_INSTRUCTIONS} Act as the final evidence verifier. Correct unsupported, vague, repetitive, or misleading prose. Ensure each concrete claim is supported by its attached allowed source IDs. Return verdict, issues, and the complete corrected report as JSON.`
+    : EDITOR_INSTRUCTIONS;
+  const input = verify ? { ...evidencePacket(content, request), analystDraft: draft } : evidencePacket(content, request);
+  const response = await fetchImpl(deepseekEndpoint(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     signal: AbortSignal.timeout(70_000),
@@ -184,53 +186,18 @@ async function callNvidia(content: PersonalizedReportContent, request: ReportReq
       top_p: 0.9,
       max_tokens: Math.min(14000, 2200 + request.requestedPages * 650),
       response_format: { type: 'json_object' },
-      chat_template_kwargs: { enable_thinking: false },
       messages: [
-        { role: 'system', content: EDITOR_INSTRUCTIONS },
-        { role: 'user', content: JSON.stringify(evidencePacket(content, request)) },
+        { role: 'system', content: instructions },
+        { role: 'user', content: JSON.stringify(input) },
       ],
     }),
   });
-  if (!response.ok) throw new Error(`NVIDIA_RESPONSE_${response.status}`);
+  if (!response.ok) throw new Error(`DEEPSEEK_RESPONSE_${response.status}`);
   const text = chatText(await response.json() as Record<string, unknown>);
-  if (!text) throw new Error('NVIDIA_EMPTY_RESPONSE');
-  const parsed = providerResultSchema.parse(unwrapProviderResult(parseJson(text)));
-  return { result: validateProviderResult(parsed, content), model };
-}
-
-async function callOpenAI(
-  content: PersonalizedReportContent,
-  request: ReportRequest,
-  fetchImpl: FetchLike,
-  mode: 'draft' | 'verify',
-  draft?: ProviderResult,
-): Promise<{ result: ProviderResult; model: string; issues: string[] }> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error('OPENAI_NOT_CONFIGURED');
-  const model = process.env.OPENAI_REPORT_MODEL || 'gpt-5-mini';
-  const verify = mode === 'verify';
-  const instructions = verify
-    ? `${EDITOR_INSTRUCTIONS} Act as the final evidence verifier. Correct unsupported, vague, repetitive, or misleading prose. Ensure each concrete claim is supported by its attached allowed source IDs. Return verdict, issues, and the complete corrected report.`
-    : EDITOR_INSTRUCTIONS;
-  const input = verify ? { ...evidencePacket(content, request), analystDraft: draft } : evidencePacket(content, request);
-  const response = await fetchImpl('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(70_000),
-    body: JSON.stringify({
-      model,
-      max_output_tokens: Math.min(14000, 2200 + request.requestedPages * 650),
-      instructions,
-      input: JSON.stringify(input),
-      text: { format: { type: 'json_schema', name: verify ? 'verified_report' : 'report_draft', strict: true, schema: reportJsonSchema(verify) } },
-    }),
-  });
-  if (!response.ok) throw new Error(`OPENAI_RESPONSE_${response.status}`);
-  const text = responseText(await response.json() as Record<string, unknown>);
-  if (!text) throw new Error('OPENAI_EMPTY_RESPONSE');
+  if (!text) throw new Error('DEEPSEEK_EMPTY_RESPONSE');
   const raw = parseJson(text);
-  const parsed = verify ? verificationResultSchema.parse(raw) : providerResultSchema.parse(raw);
-  const issues = verify ? verificationResultSchema.parse(raw).issues : [];
+  const parsed = verify ? verificationResultSchema.parse(unwrapProviderResult(raw)) : providerResultSchema.parse(unwrapProviderResult(raw));
+  const issues = verify ? (raw as { issues?: string[] }).issues ?? [] : [];
   return {
     result: validateProviderResult(parsed, content),
     model,
@@ -260,21 +227,13 @@ export async function synthesizeAndVerifyReport(
   let issues: string[] = [];
 
   try {
-    const nvidia = await callNvidia(baseline, request, fetchImpl);
-    draft = nvidia.result;
-    draftProvider = 'nvidia';
-    draftModel = nvidia.model;
-  } catch (nvidiaError) {
-    console.warn('[reports] NVIDIA analyst unavailable', nvidiaError instanceof Error ? nvidiaError.message : nvidiaError);
-    try {
-      const openaiDraft = await callOpenAI(baseline, request, fetchImpl, 'draft');
-      draft = openaiDraft.result;
-      draftProvider = 'openai';
-      draftModel = openaiDraft.model;
-    } catch (openaiError) {
-      console.warn('[reports] AI analyst unavailable; retaining polished deterministic analysis', openaiError instanceof Error ? openaiError.message : openaiError);
-      issues.push('AI analyst was unavailable; the deterministic evidence analysis was retained.');
-    }
+    const deepseek = await callDeepseek(baseline, request, fetchImpl, 'draft');
+    draft = deepseek.result;
+    draftProvider = 'deepseek';
+    draftModel = deepseek.model;
+  } catch (deepseekError) {
+    console.warn('[reports] DeepSeek analyst unavailable', deepseekError instanceof Error ? deepseekError.message : deepseekError);
+    issues.push('AI analyst was unavailable; the deterministic evidence analysis was retained.');
   }
 
   let final = draft;
@@ -282,15 +241,15 @@ export async function synthesizeAndVerifyReport(
   let provider = draftProvider;
   let model = draftModel;
   try {
-    const checked = await callOpenAI(baseline, request, fetchImpl, 'verify', draft);
+    const checked = await callDeepseek(baseline, request, fetchImpl, 'verify', draft);
     final = checked.result;
     issues = checked.issues;
-    verifier = `openai:${checked.model}`;
-    provider = `${draftProvider}+openai_verified`;
+    verifier = `deepseek:${checked.model}`;
+    provider = `${draftProvider}+deepseek_verified`;
     model = `${draftModel} -> ${checked.model}`;
   } catch (verificationError) {
-    console.warn('[reports] OpenAI verification unavailable; applying deterministic contracts', verificationError instanceof Error ? verificationError.message : verificationError);
-    issues.push('OpenAI verification was unavailable; deterministic evidence and citation checks were applied.');
+    console.warn('[reports] DeepSeek verification unavailable; applying deterministic contracts', verificationError instanceof Error ? verificationError.message : verificationError);
+    issues.push('DeepSeek verification was unavailable; deterministic evidence and citation checks were applied.');
     final = { executiveSummary: baseline.executiveSummary, sections: baseline.sections };
     provider = draftProvider === 'deterministic' ? 'deterministic' : `${draftProvider}+deterministic_fallback`;
     model = draftProvider === 'deterministic' ? draftModel : `${draftModel} -> evidence-contracts-v2`;
@@ -303,7 +262,7 @@ export async function synthesizeAndVerifyReport(
     sections: final.sections,
     sources: baseline.sources.filter(source => usedSourceIds.has(source.id)),
     verification: {
-      status: verifier.startsWith('openai:') ? 'verified' : 'deterministic',
+      status: verifier.startsWith('deepseek:') ? 'verified' : 'deterministic',
       verifier,
       issues,
     },

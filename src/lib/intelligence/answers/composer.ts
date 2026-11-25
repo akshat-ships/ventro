@@ -15,7 +15,7 @@ type AnswerNarration = {
 type AnswerNarrationSet = Record<AnswerKind, AnswerNarration>;
 type FetchLike = typeof fetch;
 
-const NVIDIA_ANSWER_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const DEEPSEEK_ANSWER_MODEL = 'deepseek-chat';
 
 function rankedMetric(draft: AnswerSnapshotDraft, sectionKey: string, metricKey: string): Array<{ key: string; count: number }> {
   const section = draft.sections.find(candidate => candidate.key === sectionKey);
@@ -83,7 +83,7 @@ function modelPacket(draft: AnswerSnapshotDraft) {
 function parseJsonObject(value: string): unknown {
   const cleaned = value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   const start = cleaned.indexOf('{');
-  if (start < 0) throw new Error('NVIDIA_ANSWER_JSON_MISSING');
+  if (start < 0) throw new Error('DEEPSEEK_ANSWER_JSON_MISSING');
   let depth = 0;
   let inString = false;
   let escaped = false;
@@ -102,24 +102,24 @@ function parseJsonObject(value: string): unknown {
       if (depth === 0) return JSON.parse(cleaned.slice(start, index + 1));
     }
   }
-  throw new Error('NVIDIA_ANSWER_JSON_INCOMPLETE');
+  throw new Error('DEEPSEEK_ANSWER_JSON_INCOMPLETE');
 }
 
 function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): AnswerNarrationSet {
-  if (!value || typeof value !== 'object') throw new Error('NVIDIA_ANSWER_INVALID');
+  if (!value || typeof value !== 'object') throw new Error('DEEPSEEK_ANSWER_INVALID');
   const result = {} as AnswerNarrationSet;
   for (const draft of drafts) {
     const candidate = (value as Record<string, unknown>)[draft.kind];
-    if (!candidate || typeof candidate !== 'object') throw new Error(`NVIDIA_ANSWER_MISSING:${draft.kind}`);
+    if (!candidate || typeof candidate !== 'object') throw new Error(`DEEPSEEK_ANSWER_MISSING:${draft.kind}`);
     const headline = (candidate as Record<string, unknown>).headline;
     const sections = (candidate as Record<string, unknown>).sections;
-    if (typeof headline !== 'string' || headline.trim().length < 15 || headline.length > 500) throw new Error(`NVIDIA_HEADLINE_INVALID:${draft.kind}`);
-    if (/^\s*(?:across\s+\d+|\d+\s+(?:verified|published|observed)|\$[\d,.]+\s*)/i.test(headline) || /\b(?:were identified|records qualify)\b/i.test(headline)) throw new Error(`NVIDIA_HEADLINE_COUNT_FIRST:${draft.kind}`);
-    if (!sections || typeof sections !== 'object' || Array.isArray(sections)) throw new Error(`NVIDIA_SECTIONS_INVALID:${draft.kind}`);
+    if (typeof headline !== 'string' || headline.trim().length < 15 || headline.length > 500) throw new Error(`DEEPSEEK_HEADLINE_INVALID:${draft.kind}`);
+    if (/^\s*(?:across\s+\d+|\d+\s+(?:verified|published|observed)|\$[\d,.]+\s*)/i.test(headline) || /\b(?:were identified|records qualify)\b/i.test(headline)) throw new Error(`DEEPSEEK_HEADLINE_COUNT_FIRST:${draft.kind}`);
+    if (!sections || typeof sections !== 'object' || Array.isArray(sections)) throw new Error(`DEEPSEEK_SECTIONS_INVALID:${draft.kind}`);
     const allowed = new Set(draft.sections.map(section => section.key));
     const normalizedSections: Record<string, string> = {};
     for (const [key, sectionValue] of Object.entries(sections as Record<string, unknown>)) {
-      if (!allowed.has(key)) throw new Error(`NVIDIA_SECTION_UNKNOWN:${draft.kind}:${key}`);
+      if (!allowed.has(key)) throw new Error(`DEEPSEEK_SECTION_UNKNOWN:${draft.kind}:${key}`);
       const narrative = typeof sectionValue === 'string'
         ? sectionValue
         : sectionValue && typeof sectionValue === 'object'
@@ -129,7 +129,7 @@ function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): An
             (sectionValue as Record<string, unknown>).headline,
           ].find(candidate => typeof candidate === 'string')
           : undefined;
-      if (typeof narrative !== 'string' || narrative.trim().length < 10 || narrative.length > 1200) throw new Error(`NVIDIA_SECTION_INVALID:${draft.kind}:${key}`);
+      if (typeof narrative !== 'string' || narrative.trim().length < 10 || narrative.length > 1200) throw new Error(`DEEPSEEK_SECTION_INVALID:${draft.kind}:${key}`);
       normalizedSections[key] = narrative.trim();
     }
     result[draft.kind] = { headline: headline.trim(), sections: normalizedSections };
@@ -137,11 +137,12 @@ function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): An
   return result;
 }
 
-async function narrateAnswerSetWithNvidia(drafts: AnswerSnapshotDraft[], fetchImpl: FetchLike): Promise<{ narration: AnswerNarrationSet; model: string }> {
-  const apiKey = process.env.NVIDIA_API_KEY;
-  if (!apiKey) throw new Error('NVIDIA_NOT_CONFIGURED');
-  const model = process.env.NVIDIA_DASHBOARD_MODEL || process.env.NVIDIA_REPORT_MODEL || NVIDIA_ANSWER_MODEL;
-  const response = await fetchImpl('https://integrate.api.nvidia.com/v1/chat/completions', {
+async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetchImpl: FetchLike): Promise<{ narration: AnswerNarrationSet; model: string }> {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_NOT_CONFIGURED');
+  const model = process.env.DEEPSEEK_ANSWER_MODEL || DEEPSEEK_ANSWER_MODEL;
+  const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1').replace(/\/$/, '');
+  const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(90_000),
@@ -149,7 +150,6 @@ async function narrateAnswerSetWithNvidia(drafts: AnswerSnapshotDraft[], fetchIm
       model,
       temperature: 0.15,
       max_tokens: 1600,
-      chat_template_kwargs: { enable_thinking: false },
       response_format: { type: 'json_object' },
       messages: [
         {
@@ -169,10 +169,10 @@ async function narrateAnswerSetWithNvidia(drafts: AnswerSnapshotDraft[], fetchIm
       ],
     }),
   });
-  if (!response.ok) throw new Error(`NVIDIA_ANSWER_RESPONSE_${response.status}`);
+  if (!response.ok) throw new Error(`DEEPSEEK_ANSWER_RESPONSE_${response.status}`);
   const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error('NVIDIA_ANSWER_EMPTY');
+  if (!content) throw new Error('DEEPSEEK_ANSWER_EMPTY');
   return { narration: validateNarrationSet(drafts, parseJsonObject(content)), model };
 }
 
@@ -305,17 +305,17 @@ export async function composeAnswerSet(
 
   const fallbacks = deterministicDrafts.map(editorializeDraft);
   try {
-    const { narration, model } = await narrateAnswerSetWithNvidia(fallbacks, fetchImpl);
+    const { narration, model } = await narrateAnswerSetWithDeepseek(fallbacks, fetchImpl);
     return fallbacks.map(draft => ({
       draft: {
         ...draft,
-        summary: { ...draft.summary, headline: narration[draft.kind].headline, narrationProvider: 'nvidia', narrationModel: model },
+        summary: { ...draft.summary, headline: narration[draft.kind].headline, narrationProvider: 'deepseek', narrationModel: model },
         sections: draft.sections.map(section => ({ ...section, narrative: narration[draft.kind].sections[section.key] ?? section.narrative })),
       },
       narrationMode: 'model' as const,
     }));
   } catch (error) {
-    const narrationError = error instanceof Error ? error.message : 'Unknown NVIDIA narration failure';
+    const narrationError = error instanceof Error ? error.message : 'Unknown DeepSeek narration failure';
     return fallbacks.map(draft => ({ draft, narrationMode: 'deterministic_fallback' as const, narrationError }));
   }
 }
