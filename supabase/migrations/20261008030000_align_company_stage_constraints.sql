@@ -5,30 +5,56 @@ ALTER TABLE public.companies
   DROP CONSTRAINT IF EXISTS companies_stage_check,
   DROP CONSTRAINT IF EXISTS companies_latest_round_stage_check;
 
-ALTER TABLE public.companies
-  ADD CONSTRAINT companies_stage_check CHECK (
-    stage IN (
-      'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
-      'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
-      'convertible', 'safe', 'other'
-    )
-  ),
-  ADD CONSTRAINT companies_latest_round_stage_check CHECK (
-    latest_round_stage IN (
-      'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
-      'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
-      'convertible', 'safe', 'other'
-    )
-  );
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'companies_stage_check'
+      AND conrelid = 'public.companies'::regclass
+  ) THEN
+    ALTER TABLE public.companies
+      ADD CONSTRAINT companies_stage_check CHECK (
+        stage IN (
+          'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
+          'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
+          'convertible', 'safe', 'other'
+        )
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'companies_latest_round_stage_check'
+      AND conrelid = 'public.companies'::regclass
+  ) THEN
+    ALTER TABLE public.companies
+      ADD CONSTRAINT companies_latest_round_stage_check CHECK (
+        latest_round_stage IN (
+          'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
+          'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
+          'convertible', 'safe', 'other'
+        )
+      );
+  END IF;
+END $$;
 
 ALTER TABLE public.investments
   DROP CONSTRAINT IF EXISTS investments_round_stage_check;
 
-ALTER TABLE public.investments
-  ADD CONSTRAINT investments_round_stage_check CHECK (
-    round_stage IN (
-      'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
-      'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
-      'convertible', 'safe', 'other'
-    )
-  );
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'investments_round_stage_check'
+      AND conrelid = 'public.investments'::regclass
+  ) THEN
+    ALTER TABLE public.investments
+      ADD CONSTRAINT investments_round_stage_check CHECK (
+        round_stage IN (
+          'pre_seed', 'seed', 'series_a', 'series_b', 'series_c', 'series_d',
+          'series_e', 'growth', 'public', 'ipo', 'acquisition', 'grant', 'debt',
+          'convertible', 'safe', 'other'
+        )
+      );
+  END IF;
+END $$;

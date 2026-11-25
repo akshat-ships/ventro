@@ -7,31 +7,31 @@
 -- ENUMS
 -- ============================================
 
-CREATE TYPE public.pipeline_type AS ENUM (
+DO $$ BEGIN CREATE TYPE public.pipeline_type AS ENUM (
   'news_ingestion',
   'funding_extraction',
   'thesis_extraction',
   'pattern_detection',
   'full_refresh'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.pipeline_trigger AS ENUM (
+DO $$ BEGIN CREATE TYPE public.pipeline_trigger AS ENUM (
   'scheduled',
   'manual',
   'webhook',
   'retry'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.pipeline_status AS ENUM (
+DO $$ BEGIN CREATE TYPE public.pipeline_status AS ENUM (
   'pending',
   'running',
   'completed',
   'failed',
   'partial',
   'cancelled'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.stage_name AS ENUM (
+DO $$ BEGIN CREATE TYPE public.stage_name AS ENUM (
   'discover',
   'fetch',
   'archive',
@@ -40,9 +40,9 @@ CREATE TYPE public.stage_name AS ENUM (
   'resolve',
   'verify',
   'publish'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.stage_status AS ENUM (
+DO $$ BEGIN CREATE TYPE public.stage_status AS ENUM (
   'pending',
   'leased',
   'running',
@@ -51,18 +51,18 @@ CREATE TYPE public.stage_status AS ENUM (
   'failed',
   'dead_letter',
   'skipped'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TYPE public.retryability AS ENUM (
+DO $$ BEGIN CREATE TYPE public.retryability AS ENUM (
   'retryable',
   'non_retryable'
-);
+); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- ============================================
 -- PIPELINE_RUNS TABLE
 -- ============================================
 
-CREATE TABLE public.pipeline_runs (
+CREATE TABLE IF NOT EXISTS public.pipeline_runs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   pipeline_type public.pipeline_type NOT NULL,
   trigger public.pipeline_trigger NOT NULL DEFAULT 'scheduled',
@@ -84,16 +84,16 @@ CREATE TABLE public.pipeline_runs (
   UNIQUE (idempotency_key)
 );
 
-CREATE INDEX idx_pipeline_runs_type_status ON public.pipeline_runs(pipeline_type, status);
-CREATE INDEX idx_pipeline_runs_requested_at ON public.pipeline_runs(requested_at DESC);
-CREATE INDEX idx_pipeline_runs_heartbeat ON public.pipeline_runs(heartbeat_at) WHERE status = 'running';
-CREATE INDEX idx_pipeline_runs_stale ON public.pipeline_runs(id, heartbeat_at) WHERE status = 'running';
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_type_status ON public.pipeline_runs(pipeline_type, status);
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_requested_at ON public.pipeline_runs(requested_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_heartbeat ON public.pipeline_runs(heartbeat_at) WHERE status = 'running';
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_stale ON public.pipeline_runs(id, heartbeat_at) WHERE status = 'running';
 
 -- ============================================
 -- STAGE_ATTEMPTS TABLE
 -- ============================================
 
-CREATE TABLE public.stage_attempts (
+CREATE TABLE IF NOT EXISTS public.stage_attempts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   pipeline_run_id UUID NOT NULL REFERENCES public.pipeline_runs(id) ON DELETE CASCADE,
   stage_name public.stage_name NOT NULL,
@@ -127,24 +127,26 @@ CREATE TABLE public.stage_attempts (
 );
 
 -- Indexes for lease acquisition and queue polling (no NOW() in predicates)
-CREATE INDEX idx_stage_attempts_run_stage ON public.stage_attempts(pipeline_run_id, stage_name);
-CREATE INDEX idx_stage_attempts_lease_acquire ON public.stage_attempts(status, retry_after, lease_expires_at, pipeline_run_id)
+CREATE INDEX IF NOT EXISTS idx_stage_attempts_run_stage ON public.stage_attempts(pipeline_run_id, stage_name);
+CREATE INDEX IF NOT EXISTS idx_stage_attempts_lease_acquire ON public.stage_attempts(status, retry_after, lease_expires_at, pipeline_run_id)
   WHERE status IN ('pending', 'retry_wait', 'leased');
-CREATE INDEX idx_stage_attempts_expired_lease ON public.stage_attempts(id, lease_expires_at)
+CREATE INDEX IF NOT EXISTS idx_stage_attempts_expired_lease ON public.stage_attempts(id, lease_expires_at)
   WHERE status = 'leased';
-CREATE INDEX idx_stage_attempts_retry_ready ON public.stage_attempts(id, retry_after)
+CREATE INDEX IF NOT EXISTS idx_stage_attempts_retry_ready ON public.stage_attempts(id, retry_after)
   WHERE status = 'retry_wait';
-CREATE INDEX idx_stage_attempts_dead_letter ON public.stage_attempts(pipeline_run_id, stage_name)
+CREATE INDEX IF NOT EXISTS idx_stage_attempts_dead_letter ON public.stage_attempts(pipeline_run_id, stage_name)
   WHERE status = 'dead_letter';
 
 -- ============================================
 -- TRIGGER FOR UPDATED_AT
 -- ============================================
 
+DROP TRIGGER IF EXISTS update_pipeline_runs_updated_at ON public.pipeline_runs;
 CREATE TRIGGER update_pipeline_runs_updated_at
   BEFORE UPDATE ON public.pipeline_runs
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_stage_attempts_updated_at ON public.stage_attempts;
 CREATE TRIGGER update_stage_attempts_updated_at
   BEFORE UPDATE ON public.stage_attempts
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

@@ -1,14 +1,14 @@
 -- Checkpoint 3: versioned, evidence-backed answer intelligence contracts.
 -- This migration is additive and must be pushed only after 20261008010000.
 
-CREATE TYPE public.answer_kind AS ENUM ('investing_now', 'market_demand');
-CREATE TYPE public.answer_snapshot_status AS ENUM ('computing', 'published', 'stale', 'failed', 'superseded');
-CREATE TYPE public.intelligence_confidence_label AS ENUM ('low', 'medium', 'high');
-CREATE TYPE public.thesis_record_kind AS ENUM ('stated', 'observed');
-CREATE TYPE public.thesis_record_status AS ENUM ('candidate', 'published', 'corrected', 'retired', 'rejected');
-CREATE TYPE public.answer_citation_stance AS ENUM ('supports', 'contradicts', 'context');
+DO $$ BEGIN CREATE TYPE public.answer_kind AS ENUM ('investing_now', 'market_demand'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.answer_snapshot_status AS ENUM ('computing', 'published', 'stale', 'failed', 'superseded'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.intelligence_confidence_label AS ENUM ('low', 'medium', 'high'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.thesis_record_kind AS ENUM ('stated', 'observed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.thesis_record_status AS ENUM ('candidate', 'published', 'corrected', 'retired', 'rejected'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE public.answer_citation_stance AS ENUM ('supports', 'contradicts', 'context'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE TABLE public.thesis_records (
+CREATE TABLE IF NOT EXISTS public.thesis_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   fund_id UUID NOT NULL REFERENCES public.funds(id) ON DELETE CASCADE,
   thesis_kind public.thesis_record_kind NOT NULL,
@@ -38,7 +38,7 @@ CREATE TABLE public.thesis_records (
   )
 );
 
-CREATE TABLE public.thesis_record_claims (
+CREATE TABLE IF NOT EXISTS public.thesis_record_claims (
   thesis_record_id UUID NOT NULL REFERENCES public.thesis_records(id) ON DELETE CASCADE,
   claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE RESTRICT,
   claim_evidence_id UUID NOT NULL REFERENCES public.claim_evidence(id) ON DELETE RESTRICT,
@@ -61,7 +61,7 @@ ALTER TABLE public.patterns
   ADD COLUMN IF NOT EXISTS input_fingerprint TEXT,
   ADD COLUMN IF NOT EXISTS publication_reason TEXT;
 
-CREATE TABLE public.pattern_citations (
+CREATE TABLE IF NOT EXISTS public.pattern_citations (
   pattern_id UUID NOT NULL REFERENCES public.patterns(id) ON DELETE CASCADE,
   claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE RESTRICT,
   claim_evidence_id UUID NOT NULL REFERENCES public.claim_evidence(id) ON DELETE RESTRICT,
@@ -70,7 +70,7 @@ CREATE TABLE public.pattern_citations (
   PRIMARY KEY (pattern_id, claim_id, claim_evidence_id, stance)
 );
 
-CREATE TABLE public.answer_snapshots (
+CREATE TABLE IF NOT EXISTS public.answer_snapshots (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   answer_kind public.answer_kind NOT NULL,
   status public.answer_snapshot_status NOT NULL DEFAULT 'computing',
@@ -114,7 +114,7 @@ CREATE TABLE public.answer_snapshots (
   CHECK (disclosed_round_count + undisclosed_round_count <= round_count)
 );
 
-CREATE TABLE public.answer_snapshot_sections (
+CREATE TABLE IF NOT EXISTS public.answer_snapshot_sections (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   snapshot_id UUID NOT NULL REFERENCES public.answer_snapshots(id) ON DELETE CASCADE,
   section_key TEXT NOT NULL,
@@ -129,7 +129,7 @@ CREATE TABLE public.answer_snapshot_sections (
   UNIQUE (snapshot_id, position)
 );
 
-CREATE TABLE public.answer_snapshot_citations (
+CREATE TABLE IF NOT EXISTS public.answer_snapshot_citations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   snapshot_id UUID NOT NULL REFERENCES public.answer_snapshots(id) ON DELETE CASCADE,
   section_id UUID NOT NULL REFERENCES public.answer_snapshot_sections(id) ON DELETE CASCADE,
@@ -146,14 +146,19 @@ CREATE TABLE public.answer_snapshot_citations (
   CHECK (num_nonnulls(claim_id, claim_binding_id, claim_evidence_id, funding_round_id, round_participant_id, thesis_record_id, pattern_id) >= 1)
 );
 
-CREATE INDEX answer_snapshots_latest_idx ON public.answer_snapshots (answer_kind, filter_fingerprint, computed_at DESC) WHERE status = 'published';
-CREATE INDEX answer_snapshots_freshness_idx ON public.answer_snapshots (stale_after) WHERE status = 'published';
-CREATE INDEX answer_snapshot_sections_snapshot_idx ON public.answer_snapshot_sections (snapshot_id, position);
-CREATE INDEX answer_snapshot_citations_snapshot_idx ON public.answer_snapshot_citations (snapshot_id, section_id);
-CREATE INDEX answer_snapshot_citations_claim_idx ON public.answer_snapshot_citations (claim_id) WHERE claim_id IS NOT NULL;
-CREATE INDEX thesis_records_latest_idx ON public.thesis_records (fund_id, thesis_kind, computed_at DESC) WHERE status = 'published';
+CREATE INDEX IF NOT EXISTS answer_snapshots_latest_idx ON public.answer_snapshots (answer_kind, filter_fingerprint, computed_at DESC) WHERE status = 'published';
+CREATE INDEX IF NOT EXISTS answer_snapshots_freshness_idx ON public.answer_snapshots (stale_after) WHERE status = 'published';
+CREATE INDEX IF NOT EXISTS answer_snapshot_sections_snapshot_idx ON public.answer_snapshot_sections (snapshot_id, position);
+CREATE INDEX IF NOT EXISTS answer_snapshot_citations_snapshot_idx ON public.answer_snapshot_citations (snapshot_id, section_id);
+CREATE INDEX IF NOT EXISTS answer_snapshot_citations_claim_idx ON public.answer_snapshot_citations (claim_id) WHERE claim_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS thesis_records_latest_idx ON public.thesis_records (fund_id, thesis_kind, computed_at DESC) WHERE status = 'published';
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'patterns_input_fingerprint_key' AND conrelid = 'public.patterns'::regclass) THEN
 ALTER TABLE public.patterns ADD CONSTRAINT patterns_input_fingerprint_key UNIQUE (input_fingerprint);
+END IF;
+END $$;
 
+DROP TRIGGER IF EXISTS update_answer_snapshots_updated_at ON public.answer_snapshots;
 CREATE TRIGGER update_answer_snapshots_updated_at
   BEFORE UPDATE ON public.answer_snapshots
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

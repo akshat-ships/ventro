@@ -29,3 +29,15 @@ Follow gstack's core rules: investigate root causes before fixing symptoms, sear
 - typecheck: npm run typecheck
 - lint: npm run lint
 - test: npm test
+
+## Supabase migrations must be re-runnable (mandatory)
+
+Every file in `supabase/migrations/` must apply cleanly when run twice in a row (SQL editor or `supabase db push`). No reapplication errors, ever.
+
+- `CREATE TABLE IF NOT EXISTS`, `CREATE [UNIQUE] INDEX IF NOT EXISTS`, `CREATE EXTENSION IF NOT EXISTS`, `CREATE SCHEMA IF NOT EXISTS`.
+- `CREATE OR REPLACE FUNCTION` / `CREATE OR REPLACE VIEW`.
+- `DROP POLICY IF EXISTS "name" ON tbl;` right before every `CREATE POLICY`; `DROP TRIGGER IF EXISTS name ON tbl;` right before every `CREATE TRIGGER`.
+- Enums: `DO $$ BEGIN CREATE TYPE ...; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`
+- `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`; `ADD CONSTRAINT` only inside a `DO` block that checks `pg_constraint` (conname + conrelid).
+- Seed inserts use `ON CONFLICT DO NOTHING` or `WHERE NOT EXISTS`. Every `DROP` uses `IF EXISTS`.
+- Verify before committing: apply all migrations twice to a scratch Postgres (with `anon`/`authenticated`/`service_role` roles and `auth.uid()`/`auth.role()` stubs); both passes must report zero errors.

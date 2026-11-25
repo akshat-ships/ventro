@@ -18,9 +18,18 @@ ALTER TABLE public.stories
 ALTER TABLE public.stories
   DROP CONSTRAINT IF EXISTS stories_summary_kind_check;
 
-ALTER TABLE public.stories
-  ADD CONSTRAINT stories_summary_kind_check
-  CHECK (summary_kind IN ('none', 'source_excerpt', 'article_summary'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'stories_summary_kind_check'
+      AND conrelid = 'public.stories'::regclass
+  ) THEN
+    ALTER TABLE public.stories
+      ADD CONSTRAINT stories_summary_kind_check
+      CHECK (summary_kind IN ('none', 'source_excerpt', 'article_summary'));
+  END IF;
+END $$;
 
 COMMENT ON COLUMN public.source_archive.processed IS
   'True only after the archived item has been durably clustered into a story and linked to its source.';
