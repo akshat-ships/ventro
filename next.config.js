@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ["*.vercel.run"],
   async redirects() {
     return [
       { source: '/auth/verify-email', destination: '/verify-email', permanent: true },

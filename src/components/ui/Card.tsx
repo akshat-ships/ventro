@@ -22,7 +22,7 @@ export function Card({ children, className, hover, padding = 'md', ...props }: C
       {...props}
       className={cn(
         'rounded-md border border-rule bg-research transition-[border-color,background-color,box-shadow]',
-        hover && 'cursor-pointer hover:border-cyan-700/40 hover:bg-white hover:shadow-[0_12px_36px_rgba(4,21,34,0.08)]',
+        hover && 'cursor-pointer hover:border-signal/40 hover:bg-white hover:shadow-[0_12px_36px_rgba(4,21,34,0.08)]',
         paddings[padding],
         className
       )}

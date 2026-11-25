@@ -24,7 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            'min-h-11 w-full rounded-md border bg-white px-3 py-2 text-sm text-ink-950 placeholder:text-ink-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20',
+            'min-h-11 w-full rounded-md border bg-white px-3 py-2 text-sm text-ink-950 placeholder:text-ink-400 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20',
             error ? 'border-accent-red' : 'border-border-default',
             className
           )}
@@ -70,7 +70,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           id={textareaId}
           className={cn(
-            'min-h-[96px] w-full resize-y rounded-md border bg-white px-3 py-2 text-sm text-ink-950 placeholder:text-ink-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20',
+            'min-h-[96px] w-full resize-y rounded-md border bg-white px-3 py-2 text-sm text-ink-950 placeholder:text-ink-400 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20',
             error ? 'border-accent-red' : 'border-border-default',
             className
           )}
