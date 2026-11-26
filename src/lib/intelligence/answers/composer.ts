@@ -119,7 +119,7 @@ function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): An
     const allowed = new Set(draft.sections.map(section => section.key));
     const normalizedSections: Record<string, string> = {};
     for (const [key, sectionValue] of Object.entries(sections as Record<string, unknown>)) {
-      if (!allowed.has(key)) throw new Error(`DEEPSEEK_SECTION_UNKNOWN:${draft.kind}:${key}`);
+      if (!allowed.has(key)) continue;
       const narrative = typeof sectionValue === 'string'
         ? sectionValue
         : sectionValue && typeof sectionValue === 'object'
@@ -131,6 +131,9 @@ function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): An
           : undefined;
       if (typeof narrative !== 'string' || narrative.trim().length < 10 || narrative.length > 1200) throw new Error(`DEEPSEEK_SECTION_INVALID:${draft.kind}:${key}`);
       normalizedSections[key] = narrative.trim();
+    }
+    for (const section of draft.sections) {
+      if (section.material && !normalizedSections[section.key]) throw new Error(`DEEPSEEK_SECTION_MISSING:${draft.kind}:${section.key}`);
     }
     result[draft.kind] = { headline: headline.trim(), sections: normalizedSections };
   }
@@ -165,6 +168,7 @@ async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetch
             'Never invent a theme, company, investor, number, cause, forecast, or source. Preserve stated versus observed as separate evidence classes.',
             'Do not use phrases such as "were identified", "records qualify", or "across N theses" in a headline.',
             'Return JSON only. Exact shape: {"investing_now":{"headline":"...","sections":{"section_key":"..."}},"market_demand":{"headline":"...","sections":{"section_key":"..."}}}.',
+            'Use exactly the section_key values provided in the input sections; never invent, rename, merge, or add section keys.',
           ].join(' '),
         },
         { role: 'user', content: JSON.stringify(drafts.map(modelPacket)) },
