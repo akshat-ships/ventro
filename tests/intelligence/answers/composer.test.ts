@@ -92,6 +92,38 @@ describe('answer composer', () => {
     }
   });
 
+  it('retries a truncated DeepSeek reply with a larger token budget instead of falling back', async () => {
+    const previous = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = 'test-deepseek-key';
+    const investing = buildInvestingNowDraft(filters, bundle());
+    const { buildMarketDemandDraft } = await import('@/lib/intelligence/answers/aggregations');
+    const demand = buildMarketDemandDraft(filters, bundle());
+    const complete = JSON.stringify({
+      investing_now: {
+        headline: 'Investor capital is concentrating in application-layer AI, with seed financings supplying the clearest verified momentum.',
+        sections: Object.fromEntries(investing.sections.filter(section => section.material).map(section => [section.key, `Editorial interpretation of ${section.title.toLowerCase()} grounded in its unchanged metrics and evidence.`])),
+      },
+      market_demand: {
+        headline: 'Investors want agent infrastructure, while observed portfolios favor vertical agents; the signals align around applied agent adoption.',
+        sections: Object.fromEntries(demand.sections.filter(section => section.material).map(section => [section.key, `Editorial interpretation of ${section.title.toLowerCase()} grounded in its unchanged metrics and evidence.`])),
+      },
+    });
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: complete.slice(0, 120) }, finish_reason: 'length' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: complete }, finish_reason: 'stop' }] }) }) as unknown as typeof fetch;
+    try {
+      const results = await composeAnswerSet([investing, demand], undefined, fetchMock);
+      expect((fetchMock as unknown as jest.Mock).mock.calls).toHaveLength(2);
+      const firstBudget = JSON.parse(String((fetchMock as unknown as jest.Mock).mock.calls[0][1]?.body)).max_tokens;
+      const secondBudget = JSON.parse(String((fetchMock as unknown as jest.Mock).mock.calls[1][1]?.body)).max_tokens;
+      expect(secondBudget).toBeGreaterThan(firstBudget);
+      expect(results.every(result => result.narrationMode === 'model')).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = previous;
+    }
+  });
+
   it('ranks shared snapshot sections and explains preference matches without copying snapshots', () => {
     const draft = buildInvestingNowDraft(filters, bundle());
     const ranked = rankSectionsForPreferences(draft.sections, { domains: ['agents'], geographies: ['us'], stages: ['seed'] });

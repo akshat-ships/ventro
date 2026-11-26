@@ -6,6 +6,7 @@ import type {
   NarrationProvider,
   UserAnswerPreferences,
 } from './types';
+import { pipelineLogger } from '@/lib/pipeline/logging';
 
 type AnswerNarration = {
   headline: string;
@@ -140,20 +141,39 @@ function validateNarrationSet(drafts: AnswerSnapshotDraft[], value: unknown): An
   return result;
 }
 
+const ANSWER_MAX_TOKENS = Number(process.env.DEEPSEEK_ANSWER_MAX_TOKENS || 4000);
+// Both dashboard answers share one reply; when the gateway spends completion tokens on reasoning the JSON can be
+// cut off mid-object. The retry pays for a larger budget instead of falling back to deterministic prose.
+const ANSWER_MAX_TOKENS_RETRY = Math.max(ANSWER_MAX_TOKENS * 2, 8000);
+
+async function requestAnswerContent(
+  apiKey: string,
+  baseUrl: string,
+  body: Record<string, unknown>,
+  fetchImpl: FetchLike,
+): Promise<{ content: string; finishReason?: string }> {
+  const response = await fetchImpl(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(90_000),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`DEEPSEEK_ANSWER_RESPONSE_${response.status}`);
+  const payload = await response.json() as { choices?: Array<{ message?: { content?: string }; finish_reason?: string }> };
+  const content = payload.choices?.[0]?.message?.content;
+  if (!content) throw new Error('DEEPSEEK_ANSWER_EMPTY');
+  return { content, finishReason: payload.choices?.[0]?.finish_reason };
+}
+
 async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetchImpl: FetchLike): Promise<{ narration: AnswerNarrationSet; model: string }> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) throw new Error('DEEPSEEK_NOT_CONFIGURED');
   const model = process.env.DEEPSEEK_ANSWER_MODEL || DEEPSEEK_ANSWER_MODEL;
   const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1').replace(/\/$/, '');
   const reasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT || 'low';
-  const response = await fetchImpl(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(90_000),
-    body: JSON.stringify({
+  const body: Record<string, unknown> = {
       model,
       temperature: 0.15,
-      max_tokens: 4000,
       reasoning_effort: reasoningEffort,
       response_format: { type: 'json_object' },
       messages: [
@@ -173,13 +193,20 @@ async function narrateAnswerSetWithDeepseek(drafts: AnswerSnapshotDraft[], fetch
         },
         { role: 'user', content: JSON.stringify(drafts.map(modelPacket)) },
       ],
-    }),
-  });
-  if (!response.ok) throw new Error(`DEEPSEEK_ANSWER_RESPONSE_${response.status}`);
-  const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error('DEEPSEEK_ANSWER_EMPTY');
-  return { narration: validateNarrationSet(drafts, parseJsonObject(content)), model };
+    };
+  let lastError: unknown;
+  for (const maxTokens of [ANSWER_MAX_TOKENS, ANSWER_MAX_TOKENS_RETRY]) {
+    const { content, finishReason } = await requestAnswerContent(apiKey, baseUrl, { ...body, max_tokens: maxTokens }, fetchImpl);
+    try {
+      return { narration: validateNarrationSet(drafts, parseJsonObject(content)), model };
+    } catch (error) {
+      lastError = error;
+      const retryable = error instanceof Error && /JSON_INCOMPLETE|JSON_MISSING/.test(error.message);
+      if (!retryable) throw error;
+      pipelineLogger.warn(`DeepSeek answer JSON truncated (finish_reason=${finishReason ?? 'unknown'}, max_tokens=${maxTokens}); retrying with a larger budget`);
+    }
+  }
+  throw lastError;
 }
 
 export interface CitationCompleteness {
