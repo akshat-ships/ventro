@@ -79,7 +79,9 @@ export function evaluateSourceHealth(
 
     const staleLimit = STALE_HOURS[connector.cadence ?? ''] ?? STALE_HOURS.daily;
     const reasons: string[] = [];
-    if (!latest) reasons.push('never fetched');
+    // on_demand connectors are only fetched when a pipeline asks for them, so
+    // having no log yet is expected rather than a freshness failure.
+    if (!latest && connector.cadence !== 'on_demand') reasons.push('never fetched');
     else if (hoursSinceFetch !== null && hoursSinceFetch > staleLimit) {
       reasons.push(`last fetch ${Math.round(hoursSinceFetch)}h ago exceeds ${connector.cadence ?? 'daily'} budget of ${staleLimit}h`);
     }
