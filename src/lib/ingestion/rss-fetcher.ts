@@ -813,7 +813,18 @@ export async function runIngestionForSource(sourceId: string): Promise<Ingestion
     }
     
     const { new: newCount, updated: updatedCount } = await storeFetchResults(results);
-    
+
+    const { error: logError } = await ingestionSupabase.from('source_fetch_logs').insert({
+      source_id: sourceId,
+      url: source.base_url || sourceId,
+      status: results.length > 0 ? 'success' : 'unchanged',
+      items_found: results.length,
+      items_new: newCount,
+      items_updated: updatedCount,
+      latency_ms: Date.now() - startTime,
+    });
+    if (logError) console.error(`fetch-log write failed for ${sourceId}:`, logError.message);
+
     return {
       source_id: sourceId,
       success: true,
@@ -824,13 +835,22 @@ export async function runIngestionForSource(sourceId: string): Promise<Ingestion
       latency_ms: Date.now() - startTime,
     };
   } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    const { error: errLogError } = await ingestionSupabase.from('source_fetch_logs').insert({
+      source_id: sourceId,
+      url: source.base_url || sourceId,
+      status: 'error',
+      error_message: message,
+      latency_ms: Date.now() - startTime,
+    });
+    if (errLogError) console.error(`fetch-log write failed for ${sourceId}:`, errLogError.message);
     return {
       source_id: sourceId,
       success: false,
       items_fetched: 0,
       items_new: 0,
       items_updated: 0,
-      errors: [error instanceof Error ? error.message : 'Unknown error'],
+      errors: [message],
       latency_ms: Date.now() - startTime,
     };
   }

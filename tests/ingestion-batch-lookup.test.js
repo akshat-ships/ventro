@@ -22,6 +22,7 @@ function createQueryBuilder(data, error) {
     limit: function() { return builder; },
     range: function() { return builder; },
     upsert: function() { return builder; },
+    insert: function() { return builder; },
     update: function() { return builder; },
     single: function() { return Promise.resolve({ data: data, error: error }); },
     maybeSingle: function() { return Promise.resolve({ data: data, error: error }); },
@@ -167,6 +168,7 @@ function createArchiveMock(batchQueriesRef, preloadedHashes) {
   const builder = {
     select: function() { return builder; },
     eq: function() { return builder; },
+    insert: function() { return builder; },
     in: function(column, values) {
       pendingValues = values;
       batchQueriesRef.count++;

@@ -18,6 +18,12 @@ describe('pipeline health', () => {
     expect(health[0].reasons).toEqual(['never fetched']);
   });
 
+  it('does not mark an on_demand source stale just because it has no log', () => {
+    const onDemand = evaluateSourceHealth([{ source_id: 'tavily-search', cadence: 'on_demand', status: 'approved' }], [], now);
+    expect(onDemand[0].stale).toBe(false);
+    expect(onDemand[0].reasons).toEqual([]);
+  });
+
   it('marks a daily source stale past its 72h budget and healthy within it', () => {
     const fresh = evaluateSourceHealth([connector], [{ source_id: 'acme-blog', status: 'success', items_new: 2, fetched_at: '2026-11-23T12:00:00Z' }], now);
     expect(fresh[0].stale).toBe(false);
