@@ -10,6 +10,7 @@ import type { StageHandlerContext, StageResult } from './orchestrator';
 import { STAGE_DEFINITIONS } from './types';
 import { ingestionSupabase } from '@/lib/supabase/ingestion';
 import { loadApprovedConnectors, runIngestionForSource } from '@/lib/ingestion/rss-fetcher';
+import { isEntitySyncManaged } from '@/lib/ingestion/managed-sources';
 import { runStoryClustering } from '@/lib/ingestion/story-clustering';
 import { extractFundingEvidence } from '@/lib/ingestion/funding-extractor';
 import { detectPatterns } from '@/lib/ingestion/pattern-detector';
@@ -40,6 +41,7 @@ const discoverNewsHandler = async (ctx: StageHandlerContext): Promise<StageResul
   assertLeaseActive(ctx);
   const scope = ctx.inputRef.source_scope as string | undefined;
   const dueConnectors = connectors.filter(c =>
+    !isEntitySyncManaged(c.source_id) &&
     (c.cadence === 'realtime' || c.cadence === 'hourly' || c.cadence === 'daily' || c.cadence === 'weekly') &&
     (scope === undefined || scope === 'all' || c.source_id === scope)
   );
@@ -65,7 +67,7 @@ const discoverFullRefreshHandler = async (ctx: StageHandlerContext): Promise<Sta
   assertLeaseActive(ctx);
   const scope = ctx.inputRef.source_scope as string | undefined;
   const sources = connectors
-    .filter(c => scope === undefined || scope === 'all' || c.source_id === scope)
+    .filter(c => !isEntitySyncManaged(c.source_id) && (scope === undefined || scope === 'all' || c.source_id === scope))
     .map(c => ({ source_id: c.source_id, name: c.name, cadence: c.cadence, access_method: c.access_method }));
 
   ctx.logger.info(`Full refresh: discovered ${sources.length} sources`, { sources_count: sources.length, scope });

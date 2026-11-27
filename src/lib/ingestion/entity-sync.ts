@@ -4,6 +4,7 @@ import { canonicalizeUrl } from '@/lib/intelligence/evidence/canonical-url';
 import { evidenceRepository } from '@/lib/intelligence/evidence/repository';
 import { normalizeText } from '@/lib/intelligence/evidence/normalization';
 import { createEvidenceItem, findExactSpan } from '@/lib/intelligence/evidence/spans';
+import { ENTITY_SYNC_MANAGED_PREFIX } from '@/lib/ingestion/managed-sources';
 
 type FetchLike = typeof fetch;
 
@@ -308,10 +309,25 @@ export function extractPortfolioCandidates(data: { markdown?: string; links?: st
   return [...new Map(candidates.map(item => [`${item.name.toLowerCase()}:${domainOf(item.website) ?? ''}`, item])).values()].slice(0, 300);
 }
 
-async function syncOneFund(fund: { id: string; canonical_name: string; canonical_domain: string | null; source_links: string[] | null }, firecrawlKey: string, fetchImpl: FetchLike): Promise<number> {
+async function logPortfolioFetch(fundId: string, url: string, status: 'success' | 'unchanged' | 'error', fields: { itemsFound: number; itemsNew: number; latencyMs: number; message?: string }): Promise<void> {
+  const { error } = await ingestionSupabase.from('source_fetch_logs').insert({
+    source_id: `${ENTITY_SYNC_MANAGED_PREFIX}${fundId}`,
+    url,
+    fetched_at: new Date().toISOString(),
+    status,
+    error_message: fields.message ?? null,
+    items_found: fields.itemsFound,
+    items_new: fields.itemsNew,
+    items_updated: 0,
+    latency_ms: fields.latencyMs,
+  });
+  if (error) console.error(`Portfolio fetch log failed for ${fundId}:`, error.message);
+}
+
+async function syncOneFund(fund: { id: string; canonical_name: string; canonical_domain: string | null; source_links: string[] | null }, firecrawlKey: string, fetchImpl: FetchLike): Promise<{ portfolioUrl: string | null; stored: number; newClaims: number }> {
   const portfolioUrl = fund.source_links?.find(url => /portfolio|companies|investments/i.test(url))
     ?? (fund.canonical_domain ? `https://${fund.canonical_domain}/portfolio` : null);
-  if (!portfolioUrl) return 0;
+  if (!portfolioUrl) return { portfolioUrl: null, stored: 0, newClaims: 0 };
   const response = await fetchImpl('https://api.firecrawl.dev/v2/scrape', {
     method: 'POST', headers: { authorization: `Bearer ${firecrawlKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({ url: portfolioUrl, onlyMainContent: true, timeout: 45000, formats: [
@@ -378,6 +394,7 @@ async function syncOneFund(fund: { id: string; canonical_name: string; canonical
   if (existingClaimsError) throw new Error(`Portfolio claim lookup failed for ${fund.canonical_name}: ${existingClaimsError.message}`);
   const claimedCompanies = new Set((existingClaims ?? []).map(claim => claim.value_json?.company_id).filter(Boolean));
   let stored = 0;
+  let newClaims = 0;
   for (const candidate of candidates) {
     const companyId = await findOrCreateCompany(candidate);
     const { error } = await ingestionSupabase.from('fund_portfolio').upsert({
@@ -410,12 +427,13 @@ async function syncOneFund(fund: { id: string; canonical_name: string; canonical
         throw new Error(`Portfolio claim was not publishable for ${fund.canonical_name}/${candidate.name}: ${claim.publicationReason}`);
       }
       claimedCompanies.add(companyId);
+      newClaims++;
     }
     stored++;
   }
   const hasVerifiedPortfolioEvidence = candidates.some(candidate => candidate.verification === 'verified');
   await ingestionSupabase.from('funds').update({ verification_status: hasVerifiedPortfolioEvidence ? 'verified' : candidates.length || fund.source_links?.length ? 'partial' : 'unverified', last_verified_at: new Date().toISOString() }).eq('id', fund.id);
-  return stored;
+  return { portfolioUrl, stored, newClaims };
 }
 
 export async function syncVcPortfolios(fetchImpl: FetchLike = fetch, scope = 'all'): Promise<{ companies: number; processed: number; failed: number }> {
@@ -430,8 +448,28 @@ export async function syncVcPortfolios(fetchImpl: FetchLike = fetch, scope = 'al
   const workers = Array.from({ length: Math.min(3, funds.length) }, async () => {
     while (cursor < funds.length) {
       const fund = funds[cursor++];
-      try { companies += await syncOneFund(fund, firecrawlKey, fetchImpl); processed++; }
-      catch (error) { failed++; console.error(`VC portfolio sync failed for ${fund.canonical_name}:`, error instanceof Error ? error.message : error); }
+      const startedAt = Date.now();
+      try {
+        const outcome = await syncOneFund(fund, firecrawlKey, fetchImpl);
+        companies += outcome.stored;
+        processed++;
+        await logPortfolioFetch(fund.id, outcome.portfolioUrl ?? `https://${fund.canonical_domain ?? ''}`, outcome.portfolioUrl ? 'success' : 'unchanged', {
+          itemsFound: outcome.stored,
+          itemsNew: outcome.newClaims,
+          latencyMs: Date.now() - startedAt,
+          message: outcome.portfolioUrl ? undefined : 'No portfolio URL configured for fund',
+        });
+      } catch (error) {
+        failed++;
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`VC portfolio sync failed for ${fund.canonical_name}:`, message);
+        await logPortfolioFetch(fund.id, `https://${fund.canonical_domain ?? ''}`, 'error', {
+          itemsFound: 0,
+          itemsNew: 0,
+          latencyMs: Date.now() - startedAt,
+          message,
+        });
+      }
     }
   });
   await Promise.all(workers);
