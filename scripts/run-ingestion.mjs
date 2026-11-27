@@ -7,6 +7,7 @@ const { extractFundingEvents } = await jiti.import('../src/lib/ingestion/funding
 const { detectPatterns } = await jiti.import('../src/lib/ingestion/pattern-detector.ts');
 const { extractStatedThesisForAllFunds, computeObservedThesisForAllFunds } = await jiti.import('../src/lib/ingestion/thesis-extractor.ts');
 const { ingestionSupabase } = await jiti.import('../src/lib/supabase/ingestion.ts');
+const { isEntitySyncManaged } = await jiti.import('../src/lib/ingestion/managed-sources.ts');
 
 const scheduledAt = new Date();
 const runAll = process.argv.includes('--all');
@@ -18,11 +19,16 @@ const connectors = clusterOnly ? [] : await loadApprovedConnectors();
 if (!clusterOnly && connectors.length === 0) {
   throw new Error('No approved source connectors could be loaded');
 }
-const due = connectors.filter((source) => runAll ||
+const due = connectors.filter((source) => !isEntitySyncManaged(source.source_id) && (runAll ||
   source.cadence === 'realtime' ||
   source.cadence === 'hourly' ||
   (isDailyRun && source.cadence === 'daily') ||
-  (isWeeklyRun && source.cadence === 'weekly'));
+  (isWeeklyRun && source.cadence === 'weekly')));
+
+const skippedManaged = connectors.filter((source) => isEntitySyncManaged(source.source_id)).length;
+if (skippedManaged > 0) {
+  console.log(`Skipping ${skippedManaged} entity-sync-managed portfolio connectors (refreshed by Firecrawl in entity_sync, not the generic HTML fetcher)`);
+}
 
 const results = [];
 let logFailed = false;
