@@ -18,6 +18,8 @@ export interface SourceHealth {
   lastStatus: string | null;
   hoursSinceFetch: number | null;
   consecutiveFailures: number;
+  /** cadence 'on_demand' = paused: skipped by the scheduler, so never alerted. */
+  paused: boolean;
   stale: boolean;
   reasons: string[];
 }
@@ -78,14 +80,18 @@ export function evaluateSourceHealth(
     }
 
     const staleLimit = STALE_HOURS[connector.cadence ?? ''] ?? STALE_HOURS.daily;
+    const paused = connector.cadence === 'on_demand';
     const reasons: string[] = [];
-    // on_demand connectors are only fetched when a pipeline asks for them, so
-    // having no log yet is expected rather than a freshness failure.
-    if (!latest && connector.cadence !== 'on_demand') reasons.push('never fetched');
-    else if (hoursSinceFetch !== null && hoursSinceFetch > staleLimit) {
+    // Paused connectors are skipped by the scheduler, so historic failures can
+    // never clear; their contract is to be ignored by the health check.
+    if (paused) {
+      // no freshness or failure reasons
+    } else if (!latest) {
+      reasons.push('never fetched');
+    } else if (hoursSinceFetch !== null && hoursSinceFetch > staleLimit) {
       reasons.push(`last fetch ${Math.round(hoursSinceFetch)}h ago exceeds ${connector.cadence ?? 'daily'} budget of ${staleLimit}h`);
     }
-    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+    if (!paused && consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
       reasons.push(`${consecutiveFailures} consecutive failures`);
     }
 
@@ -96,6 +102,7 @@ export function evaluateSourceHealth(
       lastStatus: latest?.status ?? null,
       hoursSinceFetch: hoursSinceFetch === null ? null : Math.round(hoursSinceFetch * 10) / 10,
       consecutiveFailures,
+      paused,
       stale: reasons.length > 0,
       reasons,
     };

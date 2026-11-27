@@ -32,8 +32,9 @@ async function main() {
 
   const health = evaluateSourceHealth(connectors.data ?? [], logs.data ?? []);
   const degraded = health.filter(source => source.stale);
+  const paused = health.filter(source => source.paused);
 
-  console.log(`Pipeline health: ${health.length - degraded.length}/${health.length} connectors healthy`);
+  console.log(`Pipeline health: ${health.length - degraded.length - paused.length}/${health.length - paused.length} connectors healthy (${paused.length} paused, not alerted)`);
   if (degraded.length) {
     console.log('\nDegraded connectors:');
     for (const source of degraded) {
