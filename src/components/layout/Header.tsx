@@ -56,7 +56,7 @@ export function Header({ user }: { user: { email: string; entitlement: string } 
     <aside className="app-sidebar hidden lg:block"><SidebarContent user={user} pathname={pathname} /></aside>
     <WorkspaceBar user={user} />
     <header className="mobile-app-header lg:hidden"><Brand /><button className="icon-button border-white/15 text-white" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu className="h-5 w-5" /></button></header>
-    {open && <div className="fixed inset-0 z-[70] bg-ink-950/60 lg:hidden"><button className="absolute inset-0" onClick={() => setOpen(false)} aria-label="Close navigation" /><aside className="relative h-full w-[min(88vw,330px)] bg-ink-950 shadow-2xl"><button className="icon-button absolute right-3 top-4 border-white/15 text-white" onClick={() => setOpen(false)} aria-label="Close navigation"><X className="h-5 w-5" /></button><SidebarContent user={user} pathname={pathname} onNavigate={() => setOpen(false)} /></aside></div>}
+    {open && <div className="fixed inset-0 z-[70] bg-bg-primary/60 lg:hidden"><button className="absolute inset-0" onClick={() => setOpen(false)} aria-label="Close navigation" /><aside className="relative h-full w-[min(88vw,330px)] bg-bg-primary shadow-2xl"><button className="icon-button absolute right-3 top-4 border-white/15 text-white" onClick={() => setOpen(false)} aria-label="Close navigation"><X className="h-5 w-5" /></button><SidebarContent user={user} pathname={pathname} onNavigate={() => setOpen(false)} /></aside></div>}
   </>;
 }
 

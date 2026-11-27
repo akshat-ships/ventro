@@ -92,7 +92,7 @@ function EvidenceDrawer({ citation, onClose }: { citation: AnswerCitation; onClo
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end bg-ink-950/55 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
+    <div className="fixed inset-0 z-[80] flex justify-end bg-bg-primary/55 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
       <button className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close evidence panel" tabIndex={-1} />
       <aside className="relative h-full w-full max-w-lg overflow-y-auto border-l border-white/10 bg-research px-5 py-6 shadow-2xl sm:px-8">
         <div className="flex items-start justify-between gap-4 border-b border-rule pb-5">
