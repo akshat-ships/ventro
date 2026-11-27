@@ -33,6 +33,9 @@ describe('entity-sync-managed portfolio connectors', () => {
     const errors = [0, 1, 2].map(() => log('error', 'Firecrawl failed (403)'));
     const [failing] = evaluateSourceHealth([connector], errors, now);
     expect(failing.consecutiveFailures).toBe(3);
-    expect(failing.reasons).toContain('3 consecutive failures');
+    // Scheduler-skipped connectors can never clear historic failures, so they
+    // are not alerted on (entity-sync surfaces its own failures in-workflow).
+    expect(failing.paused).toBe(true);
+    expect(failing.stale).toBe(false);
   });
 });
