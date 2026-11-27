@@ -1,4 +1,4 @@
-import { isEntitySyncManaged } from '@/lib/ingestion/managed-sources';
+import { isEntitySyncManaged } from '../ingestion/managed-sources';
 
 export interface ConnectorRecord {
   source_id: string;
