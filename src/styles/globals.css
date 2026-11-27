@@ -157,7 +157,7 @@
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.18em]; }
   .font-numeric { font-variant-numeric: tabular-nums; }
 
-  .app-sidebar { @apply fixed inset-y-0 left-0 z-50 w-[256px] border-r border-white/10 bg-ink-950 text-white; }
+  .app-sidebar { @apply fixed inset-y-0 left-0 z-50 w-[256px] border-r border-white/10 bg-bg-primary text-white; }
   .app-main { @apply min-w-0 bg-research pb-16 lg:pb-0; }
   .app-sidebar::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07; background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px); background-size: 42px 42px; mask-image: linear-gradient(to bottom, transparent, #000 30%, #000); }
   .brand-lockup { @apply relative z-10 flex items-start gap-3 text-white; }
@@ -168,7 +168,7 @@
   .brand-mark i:last-child { @apply bg-signal-bright; }
   .side-nav-link { @apply relative z-10 flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm font-medium text-slate-300 transition-[background-color,color] duration-150 hover:bg-white/[0.06] hover:text-white; }
   .side-nav-link-active { @apply bg-signal/15 text-white; box-shadow: inset 2px 0 0 #4CC38A; }
-  .mobile-app-header { @apply sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-ink-950 px-4; }
+  .mobile-app-header { @apply sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-bg-primary px-4; }
   .mobile-bottom-nav { @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-rule bg-research/95 px-[env(safe-area-inset-left)] pb-[env(safe-area-inset-bottom)] backdrop-blur; }
   .mobile-nav-link { @apply flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium text-ink-500; }
   .icon-button { @apply inline-flex h-11 w-11 items-center justify-center rounded-sm border border-rule text-ink-600 transition-colors hover:bg-white/[0.06] hover:text-ink-950; }
@@ -200,18 +200,18 @@
   .app-main > .app-page > header:not(.intelligence-masthead):not(.engine-masthead) > div > a:first-child { @apply text-xs font-semibold uppercase tracking-[0.16em] text-ink-500; }
   .app-main > .app-page > header:not(.intelligence-masthead):not(.engine-masthead) > div > div:last-child { @apply ml-auto; }
 
-  .intelligence-page { @apply min-h-screen bg-ink-950; }
+  .intelligence-page { @apply min-h-screen bg-bg-primary; }
   .intelligence-masthead { @apply mx-auto flex max-w-[1540px] flex-col justify-between gap-5 px-4 pb-5 pt-7 text-white sm:px-6 md:flex-row md:items-end lg:px-8; }
   .intelligence-masthead h1 { @apply mt-2 text-3xl font-bold tracking-[-0.035em] sm:text-4xl; }
   .status-dot { @apply inline-block h-2.5 w-2.5 rounded-full bg-signal; box-shadow: 0 0 0 4px rgba(76,195,138,.12); }
   .masthead-action { @apply inline-flex min-h-11 items-center gap-2 rounded-sm border border-white/15 px-4 text-sm font-medium text-slate-200 hover:border-signal/50 hover:text-white; }
-  .filter-bar { @apply sticky top-16 z-30 mx-auto flex max-w-[1540px] gap-2 overflow-x-auto border-y border-white/10 bg-ink-900/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0 lg:px-8; }
+  .filter-bar { @apply sticky top-16 z-30 mx-auto flex max-w-[1540px] gap-2 overflow-x-auto border-y border-white/10 bg-bg-secondary/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0 lg:px-8; }
   .filter-control { @apply flex min-w-[142px] flex-col gap-1 rounded-sm border border-white/10 bg-white/[0.035] px-3 py-2; }
   .filter-control span { @apply text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400; }
   .filter-control select { @apply cursor-pointer appearance-none bg-transparent pr-6 text-sm font-medium text-white outline-none; color-scheme: dark; }
-  .filter-control option { @apply bg-ink-900; }
+  .filter-control option { @apply bg-bg-secondary; }
   .answer-grid { @apply grid gap-px overflow-hidden rounded-sm border border-[#2A3B5C] bg-[#2A3B5C] lg:grid-cols-2; }
-  .answer-panel { @apply relative min-h-[390px] overflow-hidden bg-ink-900 p-5 text-white sm:p-7; }
+  .answer-panel { @apply relative min-h-[390px] overflow-hidden bg-bg-secondary p-5 text-white sm:p-7; }
   .answer-panel::after { content: ''; position: absolute; width: 280px; height: 280px; right: -80px; top: -60px; opacity: .14; background-image: linear-gradient(rgba(76,195,138,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(76,195,138,.4) 1px, transparent 1px); background-size: 26px 26px; transform: perspective(360px) rotateY(-24deg) rotateZ(-4deg); mask-image: linear-gradient(120deg, transparent, #000); }
   .answer-kicker { @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-signal-bright; }
   .answer-title { @apply mt-3 max-w-2xl text-balance text-2xl font-semibold leading-[1.17] tracking-[-0.025em] sm:text-[28px]; }
@@ -230,7 +230,7 @@
   .signal-supports { @apply bg-emerald-500/15 text-emerald-300; }
   .signal-contradicts { @apply bg-rose-500/15 text-rose-300; }
   .signal-context { @apply bg-signal-faint text-signal-bright; }
-  .counter-surface { @apply rounded-sm border border-amber-500/70 bg-ink-900 p-5 text-slate-300; }
+  .counter-surface { @apply rounded-sm border border-amber-500/70 bg-bg-secondary p-5 text-slate-300; }
   .counter-surface h2 { @apply text-base font-semibold text-white; }
   .counter-surface p, .counter-surface li { @apply mt-3 text-sm leading-6; }
   .counter-surface ul { @apply list-disc pl-5; }
@@ -249,11 +249,11 @@
   .skeleton-line { @apply h-4 animate-pulse rounded-sm bg-white/10; }
   .app-search { @apply flex min-h-11 items-center gap-2 rounded-sm border border-white/15 bg-white/[0.04] px-3 text-slate-300; }
   .app-search input { @apply min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500; }
-  .landing-hero { @apply relative overflow-hidden bg-ink-950; }
+  .landing-hero { @apply relative overflow-hidden bg-bg-primary; }
   .landing-hero-grid { position: absolute; inset: 0; opacity: .1; background-image: linear-gradient(rgba(76,195,138,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(76,195,138,.4) 1px, transparent 1px); background-size: 54px 54px; mask-image: linear-gradient(110deg, transparent 10%, #000 70%, transparent); }
   .landing-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-sm bg-signal px-5 text-sm font-semibold text-[#07130C] transition-colors hover:bg-signal-bright; }
   .landing-secondary { @apply inline-flex min-h-12 items-center justify-center rounded-sm border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:border-white/40 hover:bg-white/[0.05]; }
-  .landing-intelligence { @apply overflow-hidden rounded-sm border border-white/20 bg-ink-900 shadow-2xl; }
+  .landing-intelligence { @apply overflow-hidden rounded-sm border border-white/20 bg-bg-secondary shadow-2xl; }
 }
 
 @media (min-width: 1024px) {

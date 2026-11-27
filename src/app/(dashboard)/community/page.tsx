@@ -309,7 +309,7 @@ export default function CommunityPage() {
               <button
                 key={t}
                 onClick={() => { setActiveTab(t as 'browse' | 'my-threads'); setPage(1); }}
-                className={cn('min-h-11 rounded-sm px-4 text-sm font-semibold transition-colors', activeTab === t ? 'bg-ink-950 text-white' : 'text-ink-500 hover:bg-ink-950/[0.05] hover:text-ink-950')}
+                className={cn('min-h-11 rounded-sm px-4 text-sm font-semibold transition-colors', activeTab === t ? 'bg-bg-primary text-white' : 'text-ink-500 hover:bg-white/[0.05] hover:text-ink-950')}
                 role="tab"
                 aria-selected={activeTab === t}
               >

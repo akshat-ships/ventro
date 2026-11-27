@@ -33,7 +33,7 @@ export default function ThesesPage() {
   const stated = answer?.sections.find(section => section.key === 'stated_demand');
   const observed = answer?.sections.find(section => section.key === 'observed_demand');
 
-  return <div className="min-h-screen bg-ink-950 pb-24">
+  return <div className="min-h-screen bg-bg-primary pb-24">
     <header className="engine-masthead mx-auto max-w-7xl px-4 pb-8 pt-8 text-white sm:px-6 lg:px-8"><p className="eyebrow text-signal">Thesis Engine</p><h1 className="mt-2 max-w-4xl text-4xl font-semibold tracking-[-0.035em]">What investors say, separated from what their behavior suggests.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300">Official propositions and observed investment themes never share the same label. Every published claim retains its methodology, sample, coverage, and evidence.</p></header>
     <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       {error && <div className="state-panel state-panel-error"><CircleAlert className="h-5 w-5" /><div className="flex-1"><h2>Thesis Engine unavailable</h2><p>{error}</p></div><button className="research-button" onClick={load}><RefreshCw className="h-4 w-4" /> Retry</button></div>}
