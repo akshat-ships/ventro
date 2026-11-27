@@ -24,6 +24,18 @@ describe('pipeline health', () => {
     expect(onDemand[0].reasons).toEqual([]);
   });
 
+  it('ignores historic failures for paused (on_demand) connectors', () => {
+    const pausedConnector = { source_id: 'a16z-blog', cadence: 'on_demand', status: 'approved' };
+    const logs = Array.from({ length: MAX_CONSECUTIVE_FAILURES + 2 }, (_, index) => ({
+      source_id: 'a16z-blog', status: 'error', items_new: 0,
+      fetched_at: new Date(now.getTime() - (index + 1) * 3_600_000).toISOString(),
+    }));
+    const health = evaluateSourceHealth([pausedConnector], logs, now);
+    expect(health[0].paused).toBe(true);
+    expect(health[0].stale).toBe(false);
+    expect(health[0].reasons).toEqual([]);
+  });
+
   it('marks a daily source stale past its 72h budget and healthy within it', () => {
     const fresh = evaluateSourceHealth([connector], [{ source_id: 'acme-blog', status: 'success', items_new: 2, fetched_at: '2026-11-23T12:00:00Z' }], now);
     expect(fresh[0].stale).toBe(false);
