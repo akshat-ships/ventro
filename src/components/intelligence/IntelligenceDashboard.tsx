@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight, CircleAlert, Database, FileSearch, Filter, LockKeyhole, RefreshCw, ShieldCheck, Sparkles, TrendingUp, X } from 'lucide-react';
 import type { AnswerCitation, AnswerSection, AnswerSnapshotRecord } from '@/lib/intelligence/answers/types';
 import { buildDashboardAnswerQuery } from '@/lib/intelligence/answers/request-query';
@@ -80,13 +80,24 @@ function EvidenceDrawer({ citation, onClose }: { citation: AnswerCitation; onClo
   }, [citation.id]);
 
   const evidence = data?.citation.evidence;
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-[80] flex justify-end bg-ink-950/55 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
-      <button className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close evidence panel" />
+      <button className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close evidence panel" tabIndex={-1} />
       <aside className="relative h-full w-full max-w-lg overflow-y-auto border-l border-white/10 bg-research px-5 py-6 shadow-2xl sm:px-8">
         <div className="flex items-start justify-between gap-4 border-b border-rule pb-5">
           <div><p className="eyebrow text-signal">Evidence trail</p><h2 id="evidence-title" className="mt-2 text-2xl font-semibold text-ink-950">{citation.label || 'Supporting source'}</h2></div>
-          <button onClick={onClose} className="icon-button" aria-label="Close evidence panel"><X className="h-5 w-5" /></button>
+          <button ref={closeRef} onClick={onClose} className="icon-button" aria-label="Close evidence panel"><X className="h-5 w-5" /></button>
         </div>
         {!citation.id && <div className="state-panel mt-8"><FileSearch className="h-5 w-5 text-signal" /><div><h3>Normalized record citation</h3><p>This answer links to a verified record. A source excerpt is not attached to this citation row.</p></div></div>}
         {citation.id && !data && !error && <div className="mt-8 space-y-3" aria-live="polite"><div className="skeleton-line w-2/5" /><div className="skeleton-line h-24 w-full" /><div className="skeleton-line w-3/4" /></div>}
