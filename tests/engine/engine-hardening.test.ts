@@ -18,6 +18,18 @@ describe('pipeline health', () => {
     expect(health[0].reasons).toEqual(['never fetched']);
   });
 
+  it('ignores historic failures for entity-sync-managed portfolio connectors', () => {
+    const portfolio = { source_id: 'official-portfolio-446fd160', cadence: 'weekly', status: 'approved' };
+    const logs = Array.from({ length: MAX_CONSECUTIVE_FAILURES + 2 }, (_, index) => ({
+      source_id: 'official-portfolio-446fd160', status: 'error', items_new: 0,
+      fetched_at: new Date(now.getTime() - (index + 1) * 3_600_000).toISOString(),
+    }));
+    const health = evaluateSourceHealth([portfolio], logs, now);
+    expect(health[0].paused).toBe(true);
+    expect(health[0].stale).toBe(false);
+    expect(health[0].reasons).toEqual([]);
+  });
+
   it('does not mark an on_demand source stale just because it has no log', () => {
     const onDemand = evaluateSourceHealth([{ source_id: 'tavily-search', cadence: 'on_demand', status: 'approved' }], [], now);
     expect(onDemand[0].stale).toBe(false);

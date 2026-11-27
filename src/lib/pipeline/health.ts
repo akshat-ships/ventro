@@ -1,3 +1,5 @@
+import { isEntitySyncManaged } from '@/lib/ingestion/managed-sources';
+
 export interface ConnectorRecord {
   source_id: string;
   cadence: string | null;
@@ -18,7 +20,8 @@ export interface SourceHealth {
   lastStatus: string | null;
   hoursSinceFetch: number | null;
   consecutiveFailures: number;
-  /** cadence 'on_demand' = paused: skipped by the scheduler, so never alerted. */
+  /** Skipped by the scheduler (paused `on_demand`, or fetched by entity-sync
+   *  instead), so historic failures can never clear: never alerted. */
   paused: boolean;
   stale: boolean;
   reasons: string[];
@@ -80,10 +83,11 @@ export function evaluateSourceHealth(
     }
 
     const staleLimit = STALE_HOURS[connector.cadence ?? ''] ?? STALE_HOURS.daily;
-    const paused = connector.cadence === 'on_demand';
+    // Skipped connectors (paused on_demand, or entity-sync-managed portfolio
+    // pages the scheduler never fetches) can never clear historic failures,
+    // so their contract is to be ignored by the health check.
+    const paused = connector.cadence === 'on_demand' || isEntitySyncManaged(connector.source_id);
     const reasons: string[] = [];
-    // Paused connectors are skipped by the scheduler, so historic failures can
-    // never clear; their contract is to be ignored by the health check.
     if (paused) {
       // no freshness or failure reasons
     } else if (!latest) {
