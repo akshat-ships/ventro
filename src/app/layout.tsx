@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Noto_Sans } from 'next/font/google';
 import '../styles/globals.css';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://ventro-dun.vercel.app';
+
 export const metadata: Metadata = {
-  metadataBase: new URL('https://ventro.ai'),
+  metadataBase: new URL(siteUrl),
   title: {
     default: 'Ventro — AI Investment Intelligence',
     template: '%s | Ventro',
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://ventro.ai',
+    url: siteUrl,
     siteName: 'Ventro',
     title: 'Ventro — AI Investment Intelligence',
     description: 'Where are investors investing? What are they looking for? Verified AI funding rounds, investor theses, and patterns with inspectable evidence.',
@@ -35,9 +37,6 @@ export const metadata: Metadata = {
     title: 'Ventro — AI Investment Intelligence',
     description: 'Where are investors investing? What are they looking for? Verified AI funding rounds, investor theses, and patterns with inspectable evidence.',
     images: ['/og-image.png'],
-  },
-  verification: {
-    google: 'google-site-verification-code',
   },
 };
 
