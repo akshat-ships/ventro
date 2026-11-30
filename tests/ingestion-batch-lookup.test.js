@@ -44,6 +44,10 @@ function createQueryBuilder(data, error) {
   return builder;
 }
 
+function mockFetch() {
+  return Promise.resolve({ ok: true, text: function() { return Promise.resolve('<rss/>'); }, headers: { get: function() { return null; } } });
+}
+
 function loadFetcher(supabase, feedItems) {
   const source = fs.readFileSync(path.join(__dirname, '../src/lib/ingestion/rss-fetcher.ts'), 'utf8');
   const compiled = ts.transpileModule(source, {
@@ -62,6 +66,7 @@ function loadFetcher(supabase, feedItems) {
       if (id === './feed-presentation') return { presentFeedItem: function() { return { imageUrl: null, excerpt: '' }; } };
       if (id === './connectors/jobs') return { fetchJobs: function() { return Promise.resolve([]); } };
       if (id === './raw-dump') return { dumpRawResponse: function() { return Promise.resolve({ key: null, stored: true }); } };
+      if (id === './fetch-with-retry') return { fetchWithRetry: function(url, init) { return mockFetch(url, init); } };
       if (id === 'jsdom') return { JSDOM: mockJSDOM };
       if (id === 'crypto') return require('crypto');
       if (id === '@/lib/intelligence/evidence/with-repository') {
@@ -142,7 +147,7 @@ function loadFetcher(supabase, feedItems) {
     },
     console: console,
     Date: Date,
-    fetch: function() { return Promise.resolve({ ok: true, text: function() { return Promise.resolve('<rss/>'); }, headers: { get: function() { return null; } } }); },
+    fetch: mockFetch,
     AbortSignal: AbortSignal,
     Set: Set,
     Map: Map,

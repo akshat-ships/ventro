@@ -86,11 +86,13 @@ jobs:
       - name: Run daily entity, thesis, and pattern intelligence
         if: github.event_name == 'schedule'
         run: |
-          if [ "$(date -u +'%H')" = "02" ]; then
+          if npx jiti scripts/daily-gate.ts; then
             npm run pipeline:worker -- --once --type=entity_sync --max-stages=1
             npm run pipeline:worker -- --once --type=funding_extraction --max-stages=4
             npm run pipeline:worker -- --once --type=thesis_extraction --max-stages=2
             npm run pipeline:worker -- --once --type=pattern_detection --max-stages=1
+          else
+            echo "Daily block skipped: last successful run is within the daily interval."
           fi
 
       - name: Refresh 90-day intelligence answers
