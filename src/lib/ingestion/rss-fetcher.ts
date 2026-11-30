@@ -8,6 +8,7 @@ import { presentFeedItem } from './feed-presentation';
 import { evidenceCore } from '@/lib/intelligence/evidence/with-repository';
 import { fetchJobs } from './connectors/jobs';
 import { dumpRawResponse } from './raw-dump';
+import { fetchWithRetry } from './fetch-with-retry';
 
 const parser = new Parser({ customFields: { item: [
   ['media:content', 'media:content', { keepArray: true }],
@@ -130,13 +131,12 @@ async function fetchHTML(source: SourceConnector): Promise<FetchResult[]> {
 
   for (const url of urls) {
     try {
-      const response = await fetch(url, {
+      const response = await fetchWithRetry(url, {
         headers: {
           'User-Agent': 'VentroBot/1.0 (+https://ventro.ai/bot)',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
-        signal: AbortSignal.timeout(15000),
-      });
+      }, `HTML fetch for ${source.source_id} (${url})`);
 
       if (!response.ok) {
         console.warn(`HTML fetch failed for ${source.source_id} (${url}): ${response.status}`);
@@ -248,10 +248,9 @@ async function fetchRSS(source: SourceConnector): Promise<FetchResult[]> {
   
   for (const feedUrl of feedUrls) {
     try {
-      const xmlResponse = await fetch(feedUrl, {
+      const xmlResponse = await fetchWithRetry(feedUrl, {
         headers: { 'User-Agent': 'VentroBot/1.0 (+https://ventro.ai/bot)', Accept: 'application/rss+xml, application/xml, text/xml, */*' },
-        signal: AbortSignal.timeout(15000),
-      });
+      }, `Feed URL for ${source.source_id} (${feedUrl})`);
       if (!xmlResponse.ok) throw new Error(`HTTP ${xmlResponse.status}`);
       const xml = await xmlResponse.text();
       await dumpRawResponse({
